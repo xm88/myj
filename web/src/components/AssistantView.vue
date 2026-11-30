@@ -115,6 +115,10 @@ function remain(endsAt: number) {
           <div class="card-top"><b>河灯</b><small>{{ game.profile?.lamp?.today ? '今日已放' : '一天一盏' }}</small></div>
           <p>月光湖上的一点光。不钓鱼，也不改抛竿。</p>
         </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'lane'">
+          <div class="card-top"><b>巷里</b><small>{{ game.profile?.lane?.bird?.today ? '雀已喂' : '可喂雀' }}</small></div>
+          <p>抚琴、对弈、喂雀，或在细雨里躲到檐下。不加金币。</p>
+        </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>
           <p>记下衣色、绦带和坐骑预览。换上不改步子。</p>

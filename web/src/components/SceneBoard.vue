@@ -189,6 +189,44 @@ const selfSash = computed(() => sashOf(String(game.snap?.self?.sash || game.prof
 const selfLook = computed(() => lookForSelf(game.profile?.weaponType, paletteOf(String(game.snap?.self?.dye || game.profile?.dye || ''), dyeRows.value), selfSash.value))
 const selfEmote = computed(() => String(game.snap?.self?.emote || ''))
 const selfTea = computed(() => String(game.snap?.self?.tea || ''))
+const selfQin = computed(() => String(game.snap?.self?.qin || ''))
+const selfBoard = computed(() => String(game.snap?.self?.board || ''))
+const selfEave = computed(() => String(game.snap?.self?.eave || ''))
+const townBirds = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
+  const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
+  return rows.map((row, index) => {
+    const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
+    return { key: `${index}:${row.name || ''}`, name: String(row.name || ''), wx: world.x, wy: world.y }
+  })
+})
+const porchPin = computed(() => {
+  if (mapId.value !== 'town_starfall') return null
+  const porch = game.profile?.lane?.eave?.porch as { x?: number; y?: number; near?: number } | undefined
+  if (!porch) return null
+  const x = Number(porch.x) || 0
+  const y = Number(porch.y) || 0
+  const world = worldOf(mapId.value, x, y)
+  const dx = Number(self.value.x) - x
+  const dy = Number(self.value.y) - y
+  return { x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(porch.near || 80) }
+})
+function stepPorch() {
+  const pin = porchPin.value
+  if (!pin) return
+  if (pin.near) {
+    void game.act('/api/eave')
+    return
+  }
+  game.go(pin.x, pin.y)
+}
+function birdPin(bird: { wx: number; wy: number }, index: number) {
+  return {
+    ...pinWorld(bird.wx, bird.wy),
+    marginLeft: `${18 + (index % 4) * 16}px`,
+    marginTop: `${-20 - (index % 2) * 10}px`,
+  }
+}
 const selfTrail = computed(() => String(game.snap?.self?.trail || ''))
 const emoteLabel = (id: string) => {
   const row = (game.config?.emotes ?? game.profile?.emotes ?? []).find((item: { id: string; name: string }) => item.id === id)
@@ -251,6 +289,9 @@ interface Spot {
   sash?: string
   emote?: string
   tea?: string
+  qin?: string
+  board?: string
+  eave?: string
   trail?: string
 }
 
@@ -306,7 +347,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const person of people.value) {
     const world = person.worldX != null ? { x: Number(person.worldX), y: Number(person.worldY) } : worldOf(mapId.value, person.x, person.y)
-    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', trail: person.trail || '', title: person.title || '' })
+    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', trail: person.trail || '', title: person.title || '' })
   }
   for (const stall of stalls.value) {
     const world = stall.worldX != null ? { x: Number(stall.worldX), y: Number(stall.worldY) } : worldOf(mapId.value, stall.x, stall.y)
@@ -314,7 +355,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const mark of afar.value) {
     const world = mark.worldX != null ? { x: Number(mark.worldX), y: Number(mark.worldY) } : worldOf(mark.mapId, mark.x, mark.y)
-    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', trail: mark.trail || '', title: mark.title || '' })
+    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', trail: mark.trail || '', title: mark.title || '' })
   }
   return list
 })
@@ -540,6 +581,14 @@ const floats = computed(() => {
     <div v-for="lamp in lakeLamps" :key="lamp.key" class="lake-lamp" :style="pinWorld(lamp.wx, lamp.wy)" :title="lamp.name">
       <i />
     </div>
+    <div v-for="(bird, index) in townBirds" :key="bird.key" class="sparrow" :style="birdPin(bird, index)" :title="bird.name || '麻雀'">
+      <svg viewBox="0 0 32 18" aria-hidden="true">
+        <path d="M2 11 C8 4 16 4 18 9 C22 5 28 8 26 12 C18 16 8 15 2 11Z" fill="#8a6244" stroke="#2a1c10" stroke-width="1.4" />
+        <path d="M18 9 L28 5" fill="none" stroke="#c4a078" stroke-width="1.6" stroke-linecap="round" />
+        <circle cx="9" cy="9" r="1.1" fill="#2a1c10" />
+      </svg>
+    </div>
+    <button v-if="porchPin" type="button" class="porch-mark" :style="pinWorld(porchPin.wx, porchPin.wy)" title="北屋檐下" @click.stop="stepPorch">檐</button>
     <div class="hud-plate">
       <ActorFigure class="hud-fig" :look="selfLook" />
       <div>
@@ -587,6 +636,13 @@ const floats = computed(() => {
     <div class="pin you" :class="{ step: walking, cast: casting, mounted: !!mountId }" :style="pinWorld(selfWorld.x, selfWorld.y)">
       <span v-if="selfEmote && emoteLabel(selfEmote)" class="emote-bubble">{{ emoteLabel(selfEmote) }}</span>
       <span v-if="selfTea" class="emote-bubble tea-mark">{{ selfTea }}</span>
+      <span v-if="selfQin || selfBoard || selfEave" class="lane-marks">
+        <span v-if="selfQin" class="emote-bubble">{{ selfQin }}</span>
+        <span v-if="selfBoard" class="emote-bubble">{{ selfBoard }}</span>
+        <span v-if="selfEave" class="emote-bubble">{{ selfEave }}</span>
+      </span>
+      <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
+      <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
       <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote }">
@@ -633,6 +689,11 @@ const floats = computed(() => {
       <small v-if="spot.kind === 'stall' && spot.sign" class="stall-sign">{{ spot.sign }}</small>
       <span v-if="spot.emote && emoteLabel(spot.emote)" class="emote-bubble">{{ emoteLabel(spot.emote) }}</span>
       <span v-if="spot.tea" class="emote-bubble tea-mark">{{ spot.tea }}</span>
+      <span v-if="spot.qin || spot.board || spot.eave" class="lane-marks">
+        <span v-if="spot.qin" class="emote-bubble">{{ spot.qin }}</span>
+        <span v-if="spot.board" class="emote-bubble">{{ spot.board }}</span>
+        <span v-if="spot.eave" class="emote-bubble">{{ spot.eave }}</span>
+      </span>
       <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />

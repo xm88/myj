@@ -289,6 +289,18 @@ func (a *App) route(r *http.Request, b M) any {
 			a.sitTea(id, s("id"), s("name"))
 		case "/api/lamp":
 			a.floatLamp(id)
+		case "/api/qin":
+			if truth(b["listen"]) {
+				a.hearQin(id)
+			} else {
+				a.playQin(id, s("id"))
+			}
+		case "/api/board":
+			a.sitBoard(id, s("id"), s("name"))
+		case "/api/birds":
+			a.feedBirds(id)
+		case "/api/eave":
+			a.stepEave(id)
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

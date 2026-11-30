@@ -2709,3 +2709,50 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @keyframes emote-cheer { 40% { transform: translateY(-8px); } }
 .cast-board { display: flex; gap: 14px; align-items: center; }
 .cast-board .rod { width: 112px; height: 64px; flex: none; }
+.cast-board .sprig { height: 80px; }
+.seal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.merit-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid rgba(201, 161, 90, 0.7);
+  background: rgba(255, 248, 234, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(230, 197, 106, 0.35);
+}
+.merit-seal i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #c9a15a;
+  background: #f6edd6;
+  color: #6b4423;
+  font-style: normal;
+  font-weight: 800;
+}
+.merit-seal.open { background: linear-gradient(180deg, #fff8ea, #f3e0b4); }
+.merit-seal.open i { background: #e6c56a; color: #3a1c0c; }
+.merit-seal:not(.open) { opacity: 0.62; }
+.merit-seal small { line-height: 1.4; }
+.town-glow { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.town-glow.glow-morning { background: linear-gradient(180deg, transparent 42%, rgba(255, 148, 48, 0.42)); }
+.town-glow.glow-dusk { background: rgba(28, 22, 48, 0.34); }
+.town-glow.glow-night,
+.town-glow.glow-late { background: rgba(12, 16, 36, 0.48); }
+.town-glow i {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  margin: -120px 0 0 -120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 228, 150, 0.95) 0%, rgba(255, 168, 48, 0.78) 16%, rgba(255, 120, 32, 0.28) 46%, transparent 72%);
+  animation: lamp-breathe 3.6s ease-in-out infinite;
+}
+@keyframes lamp-breathe { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .town-glow i { animation: none; opacity: 0.8; }
+}

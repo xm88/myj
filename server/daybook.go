@@ -82,6 +82,7 @@ func (a *App) claimDay(id string) {
 	check(!truth(b["kept"]), "今天已经收下了")
 	b["kept"] = true
 	a.writeBook(id, b)
+	a.markHearth(id, "idle")
 	a.refreshPlate(id)
 	a.toast(id, "收下了。称谓「今日有闲」可以挂上，不加金币")
 	a.notify(id)

@@ -931,5 +931,14 @@
     "desc": "写着「潮息」的兽纹帖。给召唤兽刻上这一招。栏满了可以指定覆掉旧的一招。",
     "teach": "beast_tide",
     "effect": {}
+  },
+  {
+    "id": "dew_sprig",
+    "name": "露芽",
+    "kind": "material",
+    "stack": 999,
+    "sell": 0,
+    "desc": "林边捏下来的一枝嫩芽。不能入药，也不能卖。留给朋友就行。",
+    "bound": true
   }
 ]

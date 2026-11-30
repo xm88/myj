@@ -285,6 +285,8 @@ func (a *App) sayTrail(id, lineID string) {
 			a.toast(id, "两句都到了，路谊往前走了一步")
 			a.toast(peer, "两句都到了，路谊往前走了一步")
 		}
+		a.markHearth(id, "path")
+		a.markHearth(peer, "path")
 		a.notify(peer)
 	} else {
 		a.writeTrail(id, me)
@@ -546,6 +548,9 @@ func (a *App) playEmote(id, emoteID string) {
 	l.State["emote"] = str(row["id"])
 	l.State["emoteUntil"] = t + emoteMs
 	l.State["emoteAt"] = t + emoteGap
+	if a.markHearth(id, "wave") {
+		a.notify(id)
+	}
 	a.toast(id, str(row["text"]))
 }
 

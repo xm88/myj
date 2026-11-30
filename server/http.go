@@ -275,6 +275,10 @@ func (a *App) route(r *http.Request, b M) any {
 			a.dropLook(id, s("id"))
 		case "/api/emote":
 			a.playEmote(id, s("id"))
+		case "/api/pinch":
+			a.pinchDew(id)
+		case "/api/visit":
+			a.giveVisit(id, s("name"), s("id"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

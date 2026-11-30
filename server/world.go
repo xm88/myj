@@ -67,7 +67,7 @@ func (a *App) attach(id string, p *Peer) {
 	l := a.live[id]
 	if l == nil {
 		r := a.player(id)
-		s := M{"id": id, "userId": r["user_id"], "name": r["name"], "level": r["level"], "exp": r["exp"], "gold": r["gold"], "mapId": r["map_id"], "x": r["x"], "y": r["y"], "hp": r["hp"], "mp": r["mp"], "weaponType": r["weapon_type"], "loadout": arr(parse(str(r["skill_loadout"]))), "buffs": objects(parse(str(r["buffs"]))), "mount": str(r["mount_preview"]), "dye": str(r["dye_id"]), "sash": str(r["sash_id"]), "castUntil": num(r["cast_at"]), "safe": false, "armed": a.hasWeapon(id), "inputX": 0, "inputY": 0, "destX": nil, "destY": nil, "targetId": nil, "shield": 0, "invulnUntil": 0, "attackAt": 0, "lastCombatAt": 0, "chatAt": 0, "disconnectAt": 0, "eventSeq": 1}
+		s := M{"id": id, "userId": r["user_id"], "name": r["name"], "level": r["level"], "exp": r["exp"], "gold": r["gold"], "mapId": r["map_id"], "x": r["x"], "y": r["y"], "hp": r["hp"], "mp": r["mp"], "weaponType": r["weapon_type"], "loadout": arr(parse(str(r["skill_loadout"]))), "buffs": objects(parse(str(r["buffs"]))), "mount": str(r["mount_preview"]), "dye": str(r["dye_id"]), "sash": str(r["sash_id"]), "castUntil": num(r["cast_at"]), "pinchUntil": num(obj(parse(str(r["hearth"])))["pinchAt"]), "safe": false, "armed": a.hasWeapon(id), "inputX": 0, "inputY": 0, "destX": nil, "destY": nil, "targetId": nil, "shield": 0, "invulnUntil": 0, "attackAt": 0, "lastCombatAt": 0, "chatAt": 0, "disconnectAt": 0, "eventSeq": 1}
 		stats := a.stats(id, num(r["level"]), str(r["weapon_type"]), s["buffs"])
 		s["hp"] = clamp(num(s["hp"]), 1, num(stats["maxHp"]))
 		s["mp"] = clamp(num(s["mp"]), 0, num(stats["maxMp"]))
@@ -761,7 +761,7 @@ func (a *App) snapshot(l *Live, t float64) M {
 		e["worldX"], e["worldY"] = wx, wy
 	}
 	self := M{}
-	for _, k := range []string{"x", "y", "hp", "mp", "level", "exp", "gold", "targetId", "shield", "weaponType", "safe", "mount", "dye", "sash", "trail", "castUntil"} {
+	for _, k := range []string{"x", "y", "hp", "mp", "level", "exp", "gold", "targetId", "shield", "weaponType", "safe", "mount", "dye", "sash", "trail", "castUntil", "pinchUntil"} {
 		self[k] = l.State[k]
 	}
 	self["emote"] = shownEmote(l.State)

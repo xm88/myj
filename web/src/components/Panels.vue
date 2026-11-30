@@ -72,7 +72,7 @@ const pickedId = ref<string | null>(null)
 /** 制造列表当前选择全部、制造或料理配方。 */
 const craftTab = ref<'all' | 'craft' | 'cook' | 'blend'>('all')
 /** 社交面板当前选择好友或邮件列表。 */
-const socialTab = ref<'friend' | 'mail'>('friend')
+const socialTab = ref<'friend' | 'visit' | 'mail'>('friend')
 /** 组队邀请的目标角色名输入。 */
 const partyName = ref('')
 /** 拍卖面板当前显示浏览订单或上架物品页签。 */
@@ -105,6 +105,8 @@ const titles: Record<string, string> = {
   dye: '染色',
   looks: '衣橱',
   cast: '抛竿',
+  pinch: '采露',
+  merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
   travel: '世界地图',
@@ -130,12 +132,14 @@ const kicker = computed(() => {
     craft: '配方仍看背包。合剂可以连仓库一起算，不涨熟练',
     party: '号令管出手。队长定的目标只告诉队员往哪边走',
     guild: '点卯和捐献只涨公会。战斗和金币收入不跟着变',
-    social: '私聊走原来的频道。驿站短信不带金币和东西',
+    social: '短信仍不带东西。登门一天留一枝露芽',
     slate: '一日三件事和挂在名字上的称谓。不加属性',
     mount: '亮出来给自己和旁边的人看。步子还是原来的',
     dye: '只改披风的颜色。攻击、防御和步子不读它',
     looks: '记下三套样子。换上只改衣色、绦带和坐骑预览',
     cast: '星落镇或月光湖抛一次竿。不涨采集熟练',
+    pinch: '翠叶森林采一枝露芽。不涨采集熟练',
+    merit: '六枚印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
     stall: '买家支付标价，旅税从卖家手里扣。招牌和架子不改税',
@@ -300,6 +304,8 @@ const wornSashId = computed(() => String(game.profile?.sash || 'plain'))
 const shownSash = computed(() => sashRows.value.find((row) => row.id === (sashPick.value || wornSashId.value)) ?? sashRows.value.find((row) => row.id === 'plain'))
 const previewLook = computed(() => lookForSelf(game.profile?.weaponType, shownDye.value, sashOf(shownSash.value?.id, sashRows.value)))
 const trailName = ref('')
+const visitName = ref('')
+const visitPick = ref('gate')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -322,6 +328,11 @@ onBeforeUnmount(() => window.clearInterval(castClock))
 const castUntil = computed(() => Number(game.snap?.self?.castUntil || game.profile?.castUntil || 0))
 const castLeft = computed(() => Math.max(0, castUntil.value - clock.value))
 const castReadyNow = computed(() => castLeft.value <= 0)
+const pinchUntil = computed(() => Number(game.snap?.self?.pinchUntil || game.profile?.pinchUntil || 0))
+const pinchLeft = computed(() => Math.max(0, pinchUntil.value - clock.value))
+const pinchReadyNow = computed(() => pinchLeft.value <= 0)
+const visitLines = computed(() => (game.profile?.visit?.lines ?? []) as { id: string; text: string }[])
+const sprigCount = computed(() => Number(game.profile?.sprig || 0))
 
 async function applyDye(id: string) {
   await game.act('/api/dye', { id: id === 'tea' ? '' : id })
@@ -737,6 +748,7 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
     </div>
     <div v-else-if="game.panel === 'social'" class="seg">
       <button :class="{ on: socialTab === 'friend' }" @click="socialTab = 'friend'">好友</button>
+      <button :class="{ on: socialTab === 'visit' }" @click="socialTab = 'visit'">登门</button>
       <button :class="{ on: socialTab === 'mail' }" @click="socialTab = 'mail'">驿站</button>
     </div>
     <div v-else-if="game.panel === 'guild'" class="seg">
@@ -1077,6 +1089,35 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
             <p class="lede">{{ castReadyNow ? '竿歇好了。' : '竿还要歇 ' + Math.ceil(castLeft / 1000) + ' 秒。' }}</p>
             <button class="btn lantern" :disabled="!castReadyNow" @click="game.act('/api/cast')">抛竿</button>
           </div>
+        </div>
+      </template>
+
+      <template v-else-if="game.panel === 'pinch'">
+        <div class="cast-board">
+          <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+            <path d="M40 58 V22" fill="none" stroke="#3e6b3a" stroke-width="3" stroke-linecap="round" />
+            <path d="M40 40 C24 34 14 22 18 12 C32 16 40 28 40 40Z" fill="#7aaa84" stroke="#2f4a28" stroke-width="1.4" />
+            <path d="M40 32 C56 26 70 14 66 8 C52 12 44 22 40 32Z" fill="#d5e2b0" stroke="#2f4a28" stroke-width="1.4" />
+            <circle cx="40" cy="16" r="3" fill="#e6c56a" stroke="#6b4423" stroke-width="1" />
+          </svg>
+          <div>
+            <h3>采一枝</h3>
+            <p class="lede">站在翠叶森林的林边。捏一枝露芽，手要歇一会儿。</p>
+            <p class="lede">不涨采集熟练，也不动地图上的药点。战斗里不能采。露芽不能卖，也不能摆出来。</p>
+            <p class="lede">背包里现有露芽 {{ sprigCount }}。{{ pinchReadyNow ? '手歇好了。' : '还要歇 ' + Math.ceil(pinchLeft / 1000) + ' 秒。' }}</p>
+            <button class="btn lantern" :disabled="!pinchReadyNow" @click="game.act('/api/pinch')">采露</button>
+          </div>
+        </div>
+      </template>
+
+      <template v-else-if="game.panel === 'merit'">
+        <p class="lede">印从已经做过的事里亮起来：采露、登门、抛竿、路谊、招呼、今日有闲。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <div class="seal-grid">
+          <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
+            <i>{{ String(seal.name || '').slice(0, 1) }}</i>
+            <b>{{ seal.name }}</b>
+            <small>{{ seal.open ? '已记下' : seal.need }}</small>
+          </article>
         </div>
       </template>
 
@@ -1436,6 +1477,7 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
               <button v-if="friend.incoming" class="btn" @click="game.act('/api/friends/accept', { id: friend.id }).then(loadSide)">同意</button>
               <button v-if="friend.incoming" class="btn light" @click="game.act('/api/friends/remove', { id: friend.id }).then(loadSide)">回绝</button>
               <button v-if="friend.status === 'accepted'" class="btn" @click="openWhisper(friend.name)">私聊</button>
+              <button v-if="friend.status === 'accepted'" class="btn light" @click="visitName = friend.name; socialTab = 'visit'">留露</button>
               <button v-if="friend.status === 'accepted' && !friend.bonded && !friend.pledged" class="btn light" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">邀同行</button>
               <button v-if="friend.pledgeIn && !friend.bonded" class="btn" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">答应</button>
               <button v-if="friend.bonded" class="btn light" @click="game.act('/api/friends/break').then(loadSide)">散了</button>
@@ -1444,8 +1486,22 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
             </span>
           </div>
         </template>
+        <template v-else-if="socialTab === 'visit'">
+          <p class="lede">一天留一枝露芽给好友。话从下面三句里选，不能自己写。露芽从背包扣掉，进对方驿站。不加金币。</p>
+          <p class="lede">背包里有 {{ sprigCount }} 枝。{{ game.profile?.visit?.today ? '今天这一枝已经留过了。' : '今天还可以留一枝。' }}</p>
+          <div class="row">
+            <input v-model="visitName" placeholder="好友名字" />
+          </div>
+          <div v-for="line in visitLines" :key="line.id" class="item" :class="{ on: visitPick === line.id }">
+            <span>{{ line.text }}</span>
+            <button class="btn light" @click="visitPick = line.id">选这句</button>
+          </div>
+          <div class="row">
+            <button class="btn lantern" :disabled="game.profile?.visit?.today || sprigCount < 1 || !visitName.trim()" @click="game.act('/api/visit', { name: visitName, id: visitPick })">留下</button>
+          </div>
+        </template>
         <template v-else>
-          <p class="lede">驿站代转短信。玩家的信没有附件。系统寄来的东西，仍然在这里领。</p>
+          <p class="lede">驿站代转短信。自己写的信没有附件。登门留下的露芽，在这里领。</p>
           <div class="row">
             <input v-model="noteName" placeholder="好友名字" />
             <input v-model="noteBody" maxlength="60" placeholder="写一句，不带东西" @keydown.enter="sendNote" />

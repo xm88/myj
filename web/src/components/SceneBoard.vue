@@ -11,6 +11,7 @@ import { lookForMonster, lookForNpc, lookForPet, lookForSelf, lookForTraveler, p
 import { useDropFlash, useGait } from '../game/motion'
 import { chunkAt, frameOf, screenToWorld, worldToScreen, type Chunk } from '../game/camera'
 import { nodeFocus, npcFocus, npcMark, portalFocus } from '../game/npc'
+import { seasonVeil } from '../game/veil'
 import { useGame } from '../stores/game'
 
 const game = useGame()
@@ -103,6 +104,15 @@ const hereChunk = computed(() => chunks.value.find((chunk) => chunk.id === mapId
 /** 镇灯只在星落镇的清晨、黄昏和夜里铺一层。不改坐标和属性。 */
 const townKind = computed(() => hereChunk.value?.kind || '')
 const townDawn = computed(() => townKind.value === 'town' && periodId.value === 'morning')
+const season = computed(() => seasonVeil(game.profile?.veils ?? game.config?.veils, mapId.value, periodId.value))
+const lakeLamps = computed(() => {
+  if (mapId.value !== 'wild_moonlake') return [] as { key: string; name: string; wx: number; wy: number }[]
+  const rows = (game.snap?.lamps ?? []) as { name?: string; x: number; y: number }[]
+  return rows.map((row, index) => {
+    const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
+    return { key: `${index}:${row.name || ''}`, name: String(row.name || ''), wx: world.x, wy: world.y }
+  })
+})
 const townLamps = computed(() => {
   if (townKind.value !== 'town') return [] as { left: string; top: string }[]
   const period = periodId.value
@@ -178,6 +188,7 @@ const sashRows = computed(() => (game.config?.sashes ?? game.profile?.sashes ?? 
 const selfSash = computed(() => sashOf(String(game.snap?.self?.sash || game.profile?.sash || ''), sashRows.value))
 const selfLook = computed(() => lookForSelf(game.profile?.weaponType, paletteOf(String(game.snap?.self?.dye || game.profile?.dye || ''), dyeRows.value), selfSash.value))
 const selfEmote = computed(() => String(game.snap?.self?.emote || ''))
+const selfTea = computed(() => String(game.snap?.self?.tea || ''))
 const selfTrail = computed(() => String(game.snap?.self?.trail || ''))
 const emoteLabel = (id: string) => {
   const row = (game.config?.emotes ?? game.profile?.emotes ?? []).find((item: { id: string; name: string }) => item.id === id)
@@ -239,6 +250,7 @@ interface Spot {
   dye?: string
   sash?: string
   emote?: string
+  tea?: string
   trail?: string
 }
 
@@ -294,7 +306,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const person of people.value) {
     const world = person.worldX != null ? { x: Number(person.worldX), y: Number(person.worldY) } : worldOf(mapId.value, person.x, person.y)
-    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', trail: person.trail || '', title: person.title || '' })
+    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', trail: person.trail || '', title: person.title || '' })
   }
   for (const stall of stalls.value) {
     const world = stall.worldX != null ? { x: Number(stall.worldX), y: Number(stall.worldY) } : worldOf(mapId.value, stall.x, stall.y)
@@ -302,7 +314,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const mark of afar.value) {
     const world = mark.worldX != null ? { x: Number(mark.worldX), y: Number(mark.worldY) } : worldOf(mark.mapId, mark.x, mark.y)
-    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', trail: mark.trail || '', title: mark.title || '' })
+    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', trail: mark.trail || '', title: mark.title || '' })
   }
   return list
 })
@@ -522,6 +534,12 @@ const floats = computed(() => {
     <div v-if="moteKind" class="motes" :class="moteKind" aria-hidden="true">
       <i v-for="n in 14" :key="n" :style="{ left: ((n * 7.1) % 100) + '%', animationDelay: (n * 0.17) + 's' }" />
     </div>
+    <div v-if="season" class="season-veil" :class="'veil-' + season.id" aria-hidden="true">
+      <i v-for="n in 18" :key="n" :style="{ left: ((n * 5.7) % 100) + '%', animationDelay: (n * 0.11) + 's', animationDuration: (1.5 + (n % 5) * 0.16) + 's' }" />
+    </div>
+    <div v-for="lamp in lakeLamps" :key="lamp.key" class="lake-lamp" :style="pinWorld(lamp.wx, lamp.wy)" :title="lamp.name">
+      <i />
+    </div>
     <div class="hud-plate">
       <ActorFigure class="hud-fig" :look="selfLook" />
       <div>
@@ -568,6 +586,7 @@ const floats = computed(() => {
     <div v-if="veilKey" :key="veilKey" class="map-veil" />
     <div class="pin you" :class="{ step: walking, cast: casting, mounted: !!mountId }" :style="pinWorld(selfWorld.x, selfWorld.y)">
       <span v-if="selfEmote && emoteLabel(selfEmote)" class="emote-bubble">{{ emoteLabel(selfEmote) }}</span>
+      <span v-if="selfTea" class="emote-bubble tea-mark">{{ selfTea }}</span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
       <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote }">
@@ -613,6 +632,7 @@ const floats = computed(() => {
       </span>
       <small v-if="spot.kind === 'stall' && spot.sign" class="stall-sign">{{ spot.sign }}</small>
       <span v-if="spot.emote && emoteLabel(spot.emote)" class="emote-bubble">{{ emoteLabel(spot.emote) }}</span>
+      <span v-if="spot.tea" class="emote-bubble tea-mark">{{ spot.tea }}</span>
       <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />

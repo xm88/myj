@@ -169,6 +169,7 @@ func (a *App) profile(id string) M {
 	a.fillNamecard(s, id)
 	a.fillLeisure(s, id)
 	a.fillHearth(s, id)
+	a.fillFolio(s, id)
 	return s
 }
 
@@ -194,7 +195,7 @@ func (a *App) rewardBrief(q M) string {
 
 // publicConfig 输出客户端显示与操作需要的配置，怪物列表省略服务器战斗结算细节。
 func (a *App) publicConfig() M {
-	out := M{"version": gameVersion, "mounts": mountCatalog, "dyes": dyeCatalog, "shelves": shelfCatalog, "stallShelves": stallShelves, "partyAims": partyAims, "blends": blendCatalog, "sashes": sashCatalog, "emotes": emoteCatalog}
+	out := M{"version": gameVersion, "mounts": mountCatalog, "dyes": dyeCatalog, "shelves": shelfCatalog, "stallShelves": stallShelves, "partyAims": partyAims, "blends": blendCatalog, "sashes": sashCatalog, "emotes": emoteCatalog, "veils": veilCatalog}
 	for _, k := range []string{"maps", "npcs", "items", "skills", "pets", "recipes", "durations", "dispatchNodes", "weathers", "constants"} {
 		out[k] = a.data[k]
 	}

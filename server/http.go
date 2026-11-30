@@ -279,6 +279,16 @@ func (a *App) route(r *http.Request, b M) any {
 			a.pinchDew(id)
 		case "/api/visit":
 			a.giveVisit(id, s("name"), s("id"))
+		case "/api/bookmark":
+			a.pinPlace(id, s("mapId"), s("name"))
+		case "/api/bookmark/forget":
+			a.unpinPlace(id, s("id"))
+		case "/api/bookmark/open":
+			a.openPlace(id, s("id"))
+		case "/api/tea":
+			a.sitTea(id, s("id"), s("name"))
+		case "/api/lamp":
+			a.floatLamp(id)
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

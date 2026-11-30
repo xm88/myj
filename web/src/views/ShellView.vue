@@ -7,6 +7,7 @@ import ActorFigure from '../components/ActorFigure.vue'
 import { lookForMonster, lookForNpc, lookForTraveler, paletteOf, sashOf } from '../game/look'
 import { nearestPacks } from '../game/crowd'
 import { syncAmbience } from '../game/ambience'
+import { seasonVeil } from '../game/veil'
 import { describeQuest, questTracks } from '../game/guide'
 import { useDropFlash } from '../game/motion'
 import { closestSpot, focusReach, nodeFocus, npcAction, npcFocus, npcHint, npcMark, portalFocus } from '../game/npc'
@@ -252,6 +253,8 @@ const panels = [
   ['looks', '衣橱'],
   ['cast', '抛竿'],
   ['pinch', '采露'],
+  ['tea', '茶席'],
+  ['lamp', '河灯'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -512,6 +515,13 @@ const pinchLabel = computed(() => {
   if (left <= 0) return '采露 可采'
   return `采露 ${Math.ceil(left / 1000)}秒`
 })
+const teaLabel = computed(() => {
+  const left = Math.max(0, Number(game.profile?.tea?.until || 0) - clock.value)
+  if (left <= 0) return '茶席'
+  return `茶席 ${Math.ceil(left / 1000)}秒`
+})
+const lampLabel = computed(() => (game.profile?.lamp?.today ? '河灯 已放' : '河灯'))
+const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
   if (!trail?.peerName) return trail?.incoming ? '引路 有请' : '引路 未结'
@@ -592,6 +602,7 @@ onBeforeUnmount(() => {
         <span class="weather" :title="(game.profile?.weather?.desc || '') + (weatherSoon ? ' · ' + weatherSoon : '')">
           <i class="sky-orb" :class="game.profile?.period || 'day'" />
           {{ game.profile?.weather?.name }} · {{ game.profile?.periodName }}
+          <small v-if="veilName"> · {{ veilName }}</small>
           <small v-if="weatherSoon">{{ weatherSoon }}</small>
         </span>
         <span class="conn" :class="{ warn: !game.connected }"><i />{{ game.displaced ? '已在其他窗口打开' : game.connected ? '在线' : '重连中' }}</span>
@@ -606,6 +617,8 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'slate' }" @click="toggle('slate')">小事 {{ dayDone }}/3</button>
           <button type="button" :class="{ on: game.panel === 'cast' }" @click="toggle('cast')">{{ castLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'pinch' }" @click="toggle('pinch')">{{ pinchLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'tea' }" @click="toggle('tea')">{{ teaLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'lamp' }" @click="toggle('lamp')">{{ lampLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">

@@ -2923,10 +2923,123 @@ button.item { width: 100%; text-align: left; color: inherit; }
   animation: eave-drip 1.3s linear infinite;
 }
 @keyframes eave-drip { to { transform: translateY(6px); opacity: 0.2; } }
+.yard-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 62px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.yard-marks .emote-bubble { position: static; transform: none; }
+.yard-mark {
+  position: absolute;
+  z-index: 4;
+  width: 28px;
+  height: 22px;
+  margin: -28px 0 0 -14px;
+  border: 1px solid #6b4423;
+  background: #c9a15a;
+  color: #3a1c0c;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+.yard-mark .yard-ripple {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: -7px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid rgba(61, 127, 138, 0.9);
+  animation: yard-ripple 1.6s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes yard-ripple { 50% { transform: scaleX(1.4); opacity: 0.35; } }
+.yard-sweep {
+  position: absolute;
+  z-index: 3;
+  width: 34px;
+  height: 18px;
+  margin: 4px 0 0 -8px;
+  pointer-events: none;
+}
+.yard-sweep b {
+  display: block;
+  height: 2px;
+  margin-top: 3px;
+  background: #efe2c4;
+  transform: rotate(-8deg);
+}
+.yard-sweep i {
+  position: absolute;
+  top: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #f6edd6;
+  animation: yard-dust 1.4s ease-in-out infinite;
+}
+.yard-sweep i:first-of-type { left: 4px; }
+.yard-sweep i:last-of-type { left: 16px; animation-delay: 0.4s; }
+@keyframes yard-dust { 50% { transform: translateY(-5px); opacity: 0.35; } }
+.yard-linen {
+  position: absolute;
+  z-index: 3;
+  width: 22px;
+  height: 36px;
+  margin: -40px 0 0 6px;
+  pointer-events: none;
+}
+.yard-linen::before {
+  content: "";
+  display: block;
+  height: 2px;
+  background: #6b4423;
+}
+.yard-linen b {
+  display: block;
+  width: 16px;
+  height: 24px;
+  margin: 2px auto 0;
+  border: 1px solid #6b4423;
+  transform-origin: top center;
+  animation: yard-sway 2.6s ease-in-out infinite;
+}
+@keyframes yard-sway { 50% { transform: rotate(7deg); } }
+.yard-paper {
+  position: absolute;
+  z-index: 3;
+  width: 14px;
+  height: 18px;
+  margin: -26px 0 0 12px;
+  background: #f6edd6;
+  border: 1px solid #6b4423;
+  box-shadow: inset 0 6px 0 rgba(107, 68, 35, 0.18);
+  pointer-events: none;
+  transform-origin: top center;
+  animation: yard-flutter 2.8s ease-in-out infinite;
+}
+@keyframes yard-flutter { 50% { transform: rotate(-5deg); } }
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border: 1px solid #6b4423;
+  vertical-align: -1px;
+}
 @media (prefers-reduced-motion: reduce) {
   .season-veil i { display: none !important; }
   .lake-lamp i { animation: none !important; transform: none !important; }
   .qin-notes { display: none !important; }
   .sparrow svg { animation: none !important; transform: none !important; }
   .eave-hem i { display: none !important; }
+  .yard-sweep i { display: none !important; }
+  .yard-linen b { animation: none !important; transform: none !important; }
+  .yard-mark .yard-ripple { display: none !important; }
+  .yard-paper { animation: none !important; transform: none !important; }
 }

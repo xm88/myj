@@ -109,6 +109,7 @@ const titles: Record<string, string> = {
   tea: '茶席',
   lamp: '河灯',
   lane: '巷里',
+  yard: '院落',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -145,6 +146,7 @@ const kicker = computed(() => {
     tea: '星落镇坐一会儿。话是现成的，不送东西',
     lamp: '月光湖一天一盏。不钓鱼，也不改抛竿',
     lane: '星落镇弹一曲、对一手、喂一次雀，或在檐下停一下',
+    yard: '星落镇扫一下阶、晾一条巾、打一桶水，或贴一句笺',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -322,6 +324,9 @@ const boardPick = ref('first')
 const boardWithPick = ref('quiet')
 const boardName = ref('')
 const boardMode = ref<'alone' | 'with'>('alone')
+const yardTab = ref<'sweep' | 'linen' | 'well' | 'slip'>('sweep')
+const clothPick = ref('plain')
+const slipPick = ref('open')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -370,6 +375,18 @@ const eaveLeft = computed(() => Math.max(0, Number(game.profile?.lane?.eave?.unt
 const eaveReadyNow = computed(() => eaveLeft.value <= 0)
 const eaveRaining = computed(() => Boolean(game.profile?.lane?.eave?.raining))
 const onTownLane = computed(() => (game.snap?.mapId || game.profile?.mapId) === 'town_starfall')
+const yardCloths = computed(() => (game.profile?.yard?.linen?.cloths ?? []) as { id: string; name: string; color?: string; text: string }[])
+const yardLines = computed(() => (game.profile?.yard?.slip?.lines ?? []) as { id: string; text: string }[])
+const sweepToday = computed(() => Boolean(game.profile?.yard?.sweep?.today))
+const linenToday = computed(() => Boolean(game.profile?.yard?.linen?.today))
+const slipToday = computed(() => Boolean(game.profile?.yard?.slip?.today))
+const wellLeft = computed(() => Math.max(0, Number(game.profile?.yard?.well?.until || 0) - clock.value))
+const wellReadyNow = computed(() => wellLeft.value <= 0)
+const slipReadLeft = computed(() => Math.max(0, Number(game.profile?.yard?.slip?.until || 0) - clock.value))
+const slipReadyNow = computed(() => slipReadLeft.value <= 0)
+const sweepRows = computed(() => (game.profile?.yard?.sweep?.rows ?? []) as { name?: string }[])
+const linenRows = computed(() => (game.profile?.yard?.linen?.rows ?? []) as { name?: string; clothName?: string }[])
+const slipRows = computed(() => (game.profile?.yard?.slip?.rows ?? []) as { name?: string; text?: string }[])
 
 function stoneCells(id: string) {
   if (id === 'yield' || id === 'slow') return [4]
@@ -418,6 +435,27 @@ function walkPorch() {
   const porch = game.profile?.lane?.eave?.porch
   if (!porch) return
   game.go(Number(porch.x), Number(porch.y))
+}
+
+function walkYard(kind: 'sweep' | 'linen' | 'well' | 'slip') {
+  const spot = game.profile?.yard?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function hangLinen() {
+  if (linenToday.value) return
+  void game.act('/api/linen', { id: clothPick.value })
+}
+
+function postSlip() {
+  if (slipToday.value) return
+  void game.act('/api/slip', { id: slipPick.value })
+}
+
+function readSlip() {
+  if (!slipReadyNow.value) return
+  void game.act('/api/slip', { listen: true })
 }
 
 async function applyDye(id: string) {
@@ -1366,8 +1404,112 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'yard'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: yardTab === 'sweep' }" @click="yardTab = 'sweep'">扫阶</button>
+          <button type="button" :class="{ on: yardTab === 'linen' }" @click="yardTab = 'linen'">晾巾</button>
+          <button type="button" :class="{ on: yardTab === 'well' }" @click="yardTab = 'well'">汲水</button>
+          <button type="button" :class="{ on: yardTab === 'slip' }" @click="yardTab = 'slip'">贴笺</button>
+        </div>
+        <template v-if="yardTab === 'sweep'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 46 L62 14" stroke="#6b4423" stroke-width="4" stroke-linecap="round" />
+              <path d="M14 50 H34 M12 54 H36 M16 58 H32" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" />
+              <path d="M58 18 L70 10" stroke="#8a6244" stroke-width="3" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>扫一下</h3>
+              <p class="lede">一天一次，人要站在星落镇西南屋的石阶上。扫帚和灰都不进背包。</p>
+              <p class="lede">阶上现在 {{ game.profile?.yard?.sweep?.count || 0 }}/{{ game.profile?.yard?.sweep?.cap || 6 }} 处。{{ sweepToday ? '今天已经扫过了。' : '今天还可以扫一下。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkYard('sweep')">走到石阶</button>
+            <button type="button" class="btn lantern" :disabled="sweepToday || !onTownLane" @click="game.act('/api/sweep')">扫阶</button>
+          </div>
+          <p v-if="!sweepRows.length" class="empty">石阶上这会儿还是干的。</p>
+          <div v-for="(stroke, index) in sweepRows" :key="index" class="item">
+            <span>{{ stroke.name || '旅人' }}<small> · 扫过</small></span>
+          </div>
+        </template>
+        <template v-else-if="yardTab === 'linen'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M10 16 H78" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M28 16 V22 H48 V52 H28 Z" fill="#f4ead4" stroke="#6b4423" stroke-width="2" />
+              <path d="M54 16 V22 H70 V44 H54 Z" fill="#d7e2c4" stroke="#6b4423" stroke-width="2" />
+            </svg>
+            <div>
+              <h3>晾一条</h3>
+              <p class="lede">只在星落镇东北屋的绳子下。三条都是现成的，不能自己写。不进衣橱，也不改衣色。</p>
+              <p class="lede">绳上现在 {{ game.profile?.yard?.linen?.count || 0 }}/{{ game.profile?.yard?.linen?.cap || 6 }} 条。{{ linenToday ? '今天已经晾过了。' : '今天还可以晾一条。' }}</p>
+            </div>
+          </div>
+          <div v-for="cloth in yardCloths" :key="cloth.id" class="item" :class="{ on: clothPick === cloth.id }">
+            <span><i class="swatch" :style="{ background: cloth.color || '#f4ead4' }" />{{ cloth.name }}<small> · {{ cloth.text }}</small></span>
+            <button type="button" class="btn light" @click="clothPick = cloth.id">选这条</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkYard('linen')">走到晾绳</button>
+            <button type="button" class="btn lantern" :disabled="linenToday || !onTownLane" @click="hangLinen">晾上</button>
+          </div>
+          <p v-if="!linenRows.length" class="empty">绳子上这会儿是空的。</p>
+          <div v-for="(cloth, index) in linenRows" :key="index" class="item">
+            <span>{{ cloth.name || '旅人' }}<small> · {{ cloth.clothName || '巾' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="yardTab === 'well'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="40" rx="26" ry="10" fill="none" stroke="#6b4423" stroke-width="4" />
+              <path d="M18 40 V48 H70 V40" fill="none" stroke="#6b4423" stroke-width="3" />
+              <ellipse cx="44" cy="40" rx="14" ry="5" fill="#c5d5d8" stroke="#3d7f8a" stroke-width="2" />
+              <path d="M44 18 V36" stroke="#6b4423" stroke-width="2" />
+              <path d="M36 22 H52" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>打一桶</h3>
+              <p class="lede">只在星落镇西街的井台。井水不进背包，也不改抛竿。打完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ wellReadyNow ? '桶放稳了。' : '桶还没放稳，再等 ' + Math.ceil(wellLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkYard('well')">走到井台</button>
+            <button type="button" class="btn lantern" :disabled="!wellReadyNow || !onTownLane" @click="game.act('/api/well')">汲水</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M24 8 H64 V56 H24 Z" fill="#f6edd6" stroke="#6b4423" stroke-width="2" />
+              <path d="M32 22 H56 M32 32 H56 M32 42 H48" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>贴一句</h3>
+              <p class="lede">只在星落镇东南屋的墙边。三句都是现成的，不能自己写。不寄信，也不留露芽。</p>
+              <p class="lede">墙上现在 {{ game.profile?.yard?.slip?.count || 0 }}/{{ game.profile?.yard?.slip?.cap || 8 }} 张。{{ slipToday ? '今天已经贴过了。' : '今天还可以贴一句。' }}{{ slipReadyNow ? '可以读。' : '纸还没看完，再等 ' + Math.ceil(slipReadLeft / 1000) + ' 秒。' }}</p>
+            </div>
+          </div>
+          <div v-for="line in yardLines" :key="line.id" class="item" :class="{ on: slipPick === line.id }">
+            <span>{{ line.text }}</span>
+            <button type="button" class="btn light" @click="slipPick = line.id">选这句</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkYard('slip')">走到墙边</button>
+            <button type="button" class="btn lantern" :disabled="slipToday || !onTownLane" @click="postSlip">贴上</button>
+            <button type="button" class="btn light" :disabled="!slipReadyNow || !onTownLane" @click="readSlip">读</button>
+          </div>
+          <p class="lede">读的时候，好友今天贴过就看见那一张，否则看见墙上按时候排好的。读完不算自己贴过。</p>
+          <p v-if="!slipRows.length" class="empty">墙上这会儿还是空的。</p>
+          <div v-for="(paper, index) in slipRows" :key="index" class="item">
+            <span>{{ paper.name || '旅人' }}<small> · {{ paper.text }}</small></span>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>
@@ -1736,6 +1878,7 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
               <button v-if="friend.status === 'accepted'" class="btn light" @click="visitName = friend.name; socialTab = 'visit'">留露</button>
               <button v-if="friend.status === 'accepted'" class="btn light" @click="teaName = friend.name; teaMode = 'with'; game.panel = 'tea'">同坐</button>
               <button v-if="friend.status === 'accepted'" class="btn light" @click="boardName = friend.name; boardMode = 'with'; laneTab = 'board'; game.panel = 'lane'">对弈</button>
+              <button v-if="friend.status === 'accepted'" class="btn light" @click="yardTab = 'slip'; game.panel = 'yard'">读笺</button>
               <button v-if="friend.status === 'accepted' && !friend.bonded && !friend.pledged" class="btn light" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">邀同行</button>
               <button v-if="friend.pledgeIn && !friend.bonded" class="btn" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">答应</button>
               <button v-if="friend.bonded" class="btn light" @click="game.act('/api/friends/break').then(loadSide)">散了</button>

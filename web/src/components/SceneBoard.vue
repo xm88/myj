@@ -192,6 +192,10 @@ const selfTea = computed(() => String(game.snap?.self?.tea || ''))
 const selfQin = computed(() => String(game.snap?.self?.qin || ''))
 const selfBoard = computed(() => String(game.snap?.self?.board || ''))
 const selfEave = computed(() => String(game.snap?.self?.eave || ''))
+const selfSweep = computed(() => String(game.snap?.self?.sweep || ''))
+const selfLinen = computed(() => String(game.snap?.self?.linen || ''))
+const selfWell = computed(() => String(game.snap?.self?.well || ''))
+const selfSlip = computed(() => String(game.snap?.self?.slip || ''))
 const townBirds = computed(() => {
   if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
   const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
@@ -219,6 +223,65 @@ function stepPorch() {
     return
   }
   game.go(pin.x, pin.y)
+}
+function townMarks(key: string) {
+  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string }[]
+  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string }[]
+  return rows.map((row, index) => {
+    const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
+    return {
+      key: `${key}:${index}:${row.name || ''}`,
+      name: String(row.name || ''),
+      wx: world.x,
+      wy: world.y,
+      color: String(row.color || ''),
+      text: String(row.text || ''),
+      clothName: String(row.clothName || ''),
+    }
+  })
+}
+const yardSweeps = computed(() => townMarks('sweeps'))
+const yardLinens = computed(() => townMarks('linens'))
+const yardPapers = computed(() => townMarks('slips'))
+const yardPins = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { kind: string; label: string; title: string; x: number; y: number; wx: number; wy: number; near: boolean }[]
+  const yard = game.profile?.yard
+  if (!yard) return []
+  const specs = [
+    { kind: 'sweep', label: '阶', title: '西南石阶', spot: yard.sweep?.spot },
+    { kind: 'linen', label: '巾', title: '东北晾绳', spot: yard.linen?.spot },
+    { kind: 'well', label: '井', title: '西街井台', spot: yard.well?.spot },
+    { kind: 'slip', label: '笺', title: '东南墙笺', spot: yard.slip?.spot },
+  ]
+  return specs.flatMap((spec) => {
+    const spot = spec.spot as { x?: number; y?: number; near?: number } | undefined
+    if (!spot) return []
+    const x = Number(spot.x) || 0
+    const y = Number(spot.y) || 0
+    const world = worldOf(mapId.value, x, y)
+    const dx = Number(self.value.x) - x
+    const dy = Number(self.value.y) - y
+    return [{ kind: spec.kind, label: spec.label, title: spec.title, x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(spot.near || 72) }]
+  })
+})
+function stepYard(pin: { kind: string; near: boolean; x: number; y: number }) {
+  if (!pin.near) {
+    game.go(pin.x, pin.y)
+    return
+  }
+  if (pin.kind === 'sweep') {
+    void game.act('/api/sweep')
+    return
+  }
+  if (pin.kind === 'well') {
+    void game.act('/api/well')
+    return
+  }
+  if (pin.kind === 'linen') {
+    void game.act('/api/linen', { id: 'plain' })
+    return
+  }
+  void game.act('/api/slip', { id: 'open' })
 }
 function birdPin(bird: { wx: number; wy: number }, index: number) {
   return {
@@ -292,6 +355,10 @@ interface Spot {
   qin?: string
   board?: string
   eave?: string
+  sweep?: string
+  linen?: string
+  well?: string
+  slip?: string
   trail?: string
 }
 
@@ -347,7 +414,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const person of people.value) {
     const world = person.worldX != null ? { x: Number(person.worldX), y: Number(person.worldY) } : worldOf(mapId.value, person.x, person.y)
-    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', trail: person.trail || '', title: person.title || '' })
+    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', sweep: person.sweep || '', linen: person.linen || '', well: person.well || '', slip: person.slip || '', trail: person.trail || '', title: person.title || '' })
   }
   for (const stall of stalls.value) {
     const world = stall.worldX != null ? { x: Number(stall.worldX), y: Number(stall.worldY) } : worldOf(mapId.value, stall.x, stall.y)
@@ -355,7 +422,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const mark of afar.value) {
     const world = mark.worldX != null ? { x: Number(mark.worldX), y: Number(mark.worldY) } : worldOf(mark.mapId, mark.x, mark.y)
-    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', trail: mark.trail || '', title: mark.title || '' })
+    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', sweep: mark.sweep || '', linen: mark.linen || '', well: mark.well || '', slip: mark.slip || '', trail: mark.trail || '', title: mark.title || '' })
   }
   return list
 })
@@ -589,6 +656,16 @@ const floats = computed(() => {
       </svg>
     </div>
     <button v-if="porchPin" type="button" class="porch-mark" :style="pinWorld(porchPin.wx, porchPin.wy)" title="北屋檐下" @click.stop="stepPorch">檐</button>
+    <div v-for="stroke in yardSweeps" :key="stroke.key" class="yard-sweep" :style="pinWorld(stroke.wx, stroke.wy)" :title="(stroke.name || '旅人') + '扫过'">
+      <b /><b /><b /><i /><i />
+    </div>
+    <div v-for="cloth in yardLinens" :key="cloth.key" class="yard-linen" :style="pinWorld(cloth.wx, cloth.wy)" :title="(cloth.name || '旅人') + '的' + (cloth.clothName || '巾')">
+      <b :style="{ background: cloth.color || '#f4ead4' }" />
+    </div>
+    <div v-for="paper in yardPapers" :key="paper.key" class="yard-paper" :style="pinWorld(paper.wx, paper.wy)" :title="(paper.name || '旅人') + '：' + paper.text" />
+    <button v-for="pin in yardPins" :key="pin.kind" type="button" class="yard-mark" :class="'yard-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepYard(pin)">
+      <i v-if="pin.kind === 'well'" class="yard-ripple" aria-hidden="true" />{{ pin.label }}
+    </button>
     <div class="hud-plate">
       <ActorFigure class="hud-fig" :look="selfLook" />
       <div>
@@ -640,6 +717,12 @@ const floats = computed(() => {
         <span v-if="selfQin" class="emote-bubble">{{ selfQin }}</span>
         <span v-if="selfBoard" class="emote-bubble">{{ selfBoard }}</span>
         <span v-if="selfEave" class="emote-bubble">{{ selfEave }}</span>
+      </span>
+      <span v-if="selfSweep || selfLinen || selfWell || selfSlip" class="yard-marks">
+        <span v-if="selfSweep" class="emote-bubble">{{ selfSweep }}</span>
+        <span v-if="selfLinen" class="emote-bubble">{{ selfLinen }}</span>
+        <span v-if="selfWell" class="emote-bubble">{{ selfWell }}</span>
+        <span v-if="selfSlip" class="emote-bubble">{{ selfSlip }}</span>
       </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
@@ -693,6 +776,12 @@ const floats = computed(() => {
         <span v-if="spot.qin" class="emote-bubble">{{ spot.qin }}</span>
         <span v-if="spot.board" class="emote-bubble">{{ spot.board }}</span>
         <span v-if="spot.eave" class="emote-bubble">{{ spot.eave }}</span>
+      </span>
+      <span v-if="spot.sweep || spot.linen || spot.well || spot.slip" class="yard-marks">
+        <span v-if="spot.sweep" class="emote-bubble">{{ spot.sweep }}</span>
+        <span v-if="spot.linen" class="emote-bubble">{{ spot.linen }}</span>
+        <span v-if="spot.well" class="emote-bubble">{{ spot.well }}</span>
+        <span v-if="spot.slip" class="emote-bubble">{{ spot.slip }}</span>
       </span>
       <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />

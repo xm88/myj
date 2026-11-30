@@ -301,6 +301,18 @@ func (a *App) route(r *http.Request, b M) any {
 			a.feedBirds(id)
 		case "/api/eave":
 			a.stepEave(id)
+		case "/api/sweep":
+			a.sweepSteps(id)
+		case "/api/linen":
+			a.hangLinen(id, s("id"))
+		case "/api/well":
+			a.drawWell(id)
+		case "/api/slip":
+			if truth(b["listen"]) {
+				a.readSlip(id)
+			} else {
+				a.postSlip(id, s("id"))
+			}
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

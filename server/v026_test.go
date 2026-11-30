@@ -14,7 +14,7 @@ func TestLeisureConstantsStay(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.3.0" || str(cfg["version"]) != "0.3.0" {
+	if str(health["version"]) != "0.3.1" || str(cfg["version"]) != "0.3.1" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	if len(objects(cfg["sashes"])) != 5 || len(objects(cfg["emotes"])) != 3 || len(objects(cfg["blends"])) != 2 {

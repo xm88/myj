@@ -123,6 +123,10 @@ function remain(endsAt: number) {
           <div class="card-top"><b>院落</b><small>{{ game.profile?.yard?.sweep?.today ? '阶已扫' : '可扫阶' }}</small></div>
           <p>扫阶、晾巾、汲水，或在墙上贴一句。不加金币。</p>
         </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'niche'">
+          <div class="card-top"><b>龛前</b><small>{{ game.profile?.niche?.scent?.today ? '香已上' : '可上香' }}</small></div>
+          <p>上香、摇铃、供果，或问一声安。不加金币。</p>
+        </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>
           <p>记下衣色、绦带和坐骑预览。换上不改步子。</p>

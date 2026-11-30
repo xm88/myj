@@ -147,6 +147,7 @@ const kicker = computed(() => {
     lamp: '月光湖一天一盏。不钓鱼，也不改抛竿',
     lane: '星落镇弹一曲、对一手、喂一次雀，或在檐下停一下',
     yard: '星落镇扫一下阶、晾一条巾、打一桶水，或贴一句笺',
+    niche: '星落镇上一次香、摇一下铃、供一份果，或问一声安',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -327,6 +328,13 @@ const boardMode = ref<'alone' | 'with'>('alone')
 const yardTab = ref<'sweep' | 'linen' | 'well' | 'slip'>('sweep')
 const clothPick = ref('plain')
 const slipPick = ref('open')
+const nicheTab = ref<'scent' | 'bell' | 'offer' | 'greet'>('scent')
+const scentPick = ref('plain')
+const offerPick = ref('plum')
+const greetPick = ref('still')
+const greetWithPick = ref('share')
+const greetName = ref('')
+const greetMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -387,6 +395,18 @@ const slipReadyNow = computed(() => slipReadLeft.value <= 0)
 const sweepRows = computed(() => (game.profile?.yard?.sweep?.rows ?? []) as { name?: string }[])
 const linenRows = computed(() => (game.profile?.yard?.linen?.rows ?? []) as { name?: string; clothName?: string }[])
 const slipRows = computed(() => (game.profile?.yard?.slip?.rows ?? []) as { name?: string; text?: string }[])
+const nicheScents = computed(() => (game.profile?.niche?.scent?.scents ?? []) as { id: string; name: string; color?: string; text: string }[])
+const nicheOffers = computed(() => (game.profile?.niche?.offer?.offers ?? []) as { id: string; name: string; color?: string; text: string }[])
+const greetAloneLines = computed(() => (game.profile?.niche?.greet?.alone ?? []) as { id: string; text: string }[])
+const greetWithLines = computed(() => (game.profile?.niche?.greet?.with ?? []) as { id: string; text: string }[])
+const scentToday = computed(() => Boolean(game.profile?.niche?.scent?.today))
+const offerToday = computed(() => Boolean(game.profile?.niche?.offer?.today))
+const bellLeft = computed(() => Math.max(0, Number(game.profile?.niche?.bell?.until || 0) - clock.value))
+const bellReadyNow = computed(() => bellLeft.value <= 0)
+const greetLeft = computed(() => Math.max(0, Number(game.profile?.niche?.greet?.until || 0) - clock.value))
+const greetReadyNow = computed(() => greetLeft.value <= 0)
+const scentRows = computed(() => (game.profile?.niche?.scent?.rows ?? []) as { name?: string; scentName?: string }[])
+const offerRows = computed(() => (game.profile?.niche?.offer?.rows ?? []) as { name?: string; offerName?: string }[])
 
 function stoneCells(id: string) {
   if (id === 'yield' || id === 'slow') return [4]
@@ -456,6 +476,32 @@ function postSlip() {
 function readSlip() {
   if (!slipReadyNow.value) return
   void game.act('/api/slip', { listen: true })
+}
+
+function walkNiche(kind: 'scent' | 'bell' | 'offer' | 'greet') {
+  const spot = game.profile?.niche?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function lightScent() {
+  if (scentToday.value) return
+  void game.act('/api/scent', { id: scentPick.value })
+}
+
+function placeOffer() {
+  if (offerToday.value) return
+  void game.act('/api/offer', { id: offerPick.value })
+}
+
+function askGreet() {
+  if (!greetReadyNow.value) return
+  if (greetMode.value === 'with') {
+    if (!greetName.value.trim()) return
+    void game.act('/api/greet', { id: greetWithPick.value, name: greetName.value.trim() })
+    return
+  }
+  void game.act('/api/greet', { id: greetPick.value })
 }
 
 async function applyDye(id: string) {
@@ -1508,8 +1554,125 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'niche'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: nicheTab === 'scent' }" @click="nicheTab = 'scent'">上香</button>
+          <button type="button" :class="{ on: nicheTab === 'bell' }" @click="nicheTab = 'bell'">摇铃</button>
+          <button type="button" :class="{ on: nicheTab === 'offer' }" @click="nicheTab = 'offer'">供果</button>
+          <button type="button" :class="{ on: nicheTab === 'greet' }" @click="nicheTab = 'greet'">问安</button>
+        </div>
+        <template v-if="nicheTab === 'scent'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 56 H70" stroke="#6b4423" stroke-width="4" stroke-linecap="round" />
+              <path d="M44 52 V22" stroke="#8a6244" stroke-width="3" stroke-linecap="round" />
+              <circle cx="44" cy="16" r="5" fill="#e7d3a4" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M44 10 C46 4 52 6 50 2" fill="none" stroke="#c9a15a" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>上一支</h3>
+              <p class="lede">一天一次，人要站在星落镇北面的香案前。三支都是现成的，不能自己写。香不进背包。</p>
+              <p class="lede">案上现在 {{ game.profile?.niche?.scent?.count || 0 }}/{{ game.profile?.niche?.scent?.cap || 6 }} 支。{{ scentToday ? '今天已经上过了。' : '今天还可以上一支。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="scent in nicheScents" :key="scent.id" class="item" :class="{ on: scentPick === scent.id }">
+            <span><i class="swatch" :style="{ background: scent.color || '#e7d3a4' }" />{{ scent.name }}<small> · {{ scent.text }}</small></span>
+            <button type="button" class="btn light" @click="scentPick = scent.id">选这支</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkNiche('scent')">走到香案</button>
+            <button type="button" class="btn lantern" :disabled="scentToday || !onTownLane" @click="lightScent">上香</button>
+          </div>
+          <p v-if="!scentRows.length" class="empty">香案上这会儿还是空的。</p>
+          <div v-for="(scent, index) in scentRows" :key="index" class="item">
+            <span>{{ scent.name || '旅人' }}<small> · {{ scent.scentName || '香' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="nicheTab === 'bell'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 8 V16" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M28 18 H60 L54 44 H34 Z" fill="#e6c56a" stroke="#6b4423" stroke-width="2" />
+              <circle cx="44" cy="50" r="4" fill="#c4513a" stroke="#6b4423" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>摇一下</h3>
+              <p class="lede">只在星落镇北面的铃柱。不进招呼，也不改步速。摇完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ bellReadyNow ? '铃歇好了。' : '铃还没歇，再等 ' + Math.ceil(bellLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkNiche('bell')">走到铃柱</button>
+            <button type="button" class="btn lantern" :disabled="!bellReadyNow || !onTownLane" @click="game.act('/api/bell')">摇铃</button>
+          </div>
+        </template>
+        <template v-else-if="nicheTab === 'offer'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="46" rx="26" ry="8" fill="#efe2c4" stroke="#6b4423" stroke-width="2" />
+              <circle cx="36" cy="34" r="7" fill="#7f9a62" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M52 40 C58 28 66 30 62 40" fill="#e2b15a" stroke="#6b4423" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>供一份</h3>
+              <p class="lede">一天一次，人要站在星落镇北面的供案前。三份都是现成的。不进仓库，也不是茶，更不是井水。</p>
+              <p class="lede">案上现在 {{ game.profile?.niche?.offer?.count || 0 }}/{{ game.profile?.niche?.offer?.cap || 6 }} 份。{{ offerToday ? '今天已经供过了。' : '今天还可以供一份。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="offer in nicheOffers" :key="offer.id" class="item" :class="{ on: offerPick === offer.id }">
+            <span><i class="swatch" :style="{ background: offer.color || '#7f9a62' }" />{{ offer.name }}<small> · {{ offer.text }}</small></span>
+            <button type="button" class="btn light" @click="offerPick = offer.id">选这份</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkNiche('offer')">走到供案</button>
+            <button type="button" class="btn lantern" :disabled="offerToday || !onTownLane" @click="placeOffer">供上</button>
+          </div>
+          <p v-if="!offerRows.length" class="empty">供案上这会儿还是空的。</p>
+          <div v-for="(offer, index) in offerRows" :key="index" class="item">
+            <span>{{ offer.name || '旅人' }}<small> · {{ offer.offerName || '果' }}</small></span>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 48 H72" stroke="#6b4423" stroke-width="4" stroke-linecap="round" />
+              <path d="M28 48 V28 H60 V48" fill="#efe2c4" stroke="#6b4423" stroke-width="2" />
+              <path d="M36 28 V16 H52 V28" fill="#cbb892" stroke="#6b4423" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北面的安位。可以自己问石龛，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不改棋。{{ greetReadyNow ? '可以问。' : '安还没问完，再等 ' + Math.ceil(greetLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: greetMode === 'alone' }" @click="greetMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: greetMode === 'with' }" @click="greetMode = 'with'">请好友</button>
+          </div>
+          <template v-if="greetMode === 'alone'">
+            <div v-for="line in greetAloneLines" :key="line.id" class="item" :class="{ on: greetPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="greetPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="greetName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in greetWithLines" :key="line.id" class="item" :class="{ on: greetWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="greetWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkNiche('greet')">走到安位</button>
+            <button type="button" class="btn lantern" :disabled="!greetReadyNow || !onTownLane || (greetMode === 'with' && !greetName.trim())" @click="askGreet">问安</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>

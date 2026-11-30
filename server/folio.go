@@ -324,4 +324,5 @@ func (a *App) fillFolio(s M, id string) {
 	s["veils"] = veilCatalog
 	a.fillLane(s, id)
 	a.fillYard(s, id)
+	a.fillNiche(s, id)
 }

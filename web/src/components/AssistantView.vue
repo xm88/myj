@@ -104,8 +104,16 @@ function remain(endsAt: number) {
           <p>翠叶森林捏一枝露芽。不涨熟练，也不能卖。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'merit'">
-          <div class="card-top"><b>功绩</b><small>{{ sealLit }}/{{ game.profile?.seals?.length || 6 }}</small></div>
-          <p>板上的印只供看。不加属性，也不挂到名字上。</p>
+          <div class="card-top"><b>功绩</b><small>{{ sealLit }}/{{ game.profile?.seals?.length || 0 }}</small></div>
+          <p>板上的印只供看。茶印也一样，不加属性，也不挂到名字上。</p>
+        </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'tea'">
+          <div class="card-top"><b>茶席</b><small>{{ game.profile?.tea?.ready ? '可坐' : '茶还温着' }}</small></div>
+          <p>星落镇坐一会儿。话是现成的，不送东西。</p>
+        </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'lamp'">
+          <div class="card-top"><b>河灯</b><small>{{ game.profile?.lamp?.today ? '今日已放' : '一天一盏' }}</small></div>
+          <p>月光湖上的一点光。不钓鱼，也不改抛竿。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>

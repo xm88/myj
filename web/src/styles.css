@@ -1154,6 +1154,9 @@ button.item { width: 100%; text-align: left; color: inherit; }
   background: #14343a;
 }
 .isle.here img { box-shadow: 0 0 0 3px white; }
+.isle.recalled img { box-shadow: 0 0 0 3px #e6c56a; }
+.isle.here.recalled img { box-shadow: 0 0 0 3px white, 0 0 0 6px #e6c56a; }
+.isle small.slip { color: #f0d78a; }
 .you-pip {
   position: absolute;
   z-index: 3;
@@ -2755,4 +2758,60 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @keyframes lamp-breathe { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
   .town-glow i { animation: none; opacity: 0.8; }
+}
+.season-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(186, 204, 214, 0.42), rgba(176, 196, 206, 0.16) 42%, transparent 74%);
+}
+.season-veil.veil-leaf_drizzle { background: linear-gradient(180deg, rgba(146, 184, 156, 0.4), rgba(120, 160, 132, 0.14) 46%, transparent 76%); }
+.season-veil.veil-town_drizzle { background: linear-gradient(180deg, rgba(198, 210, 216, 0.4), rgba(180, 196, 206, 0.14) 44%, transparent 72%); }
+.season-veil i {
+  position: absolute;
+  top: -20%;
+  width: 2px;
+  height: 42px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(248, 252, 255, 0.95));
+  box-shadow:
+    36px 70px 0 rgba(248, 252, 255, 0.82),
+    78px 18px 0 rgba(248, 252, 255, 0.7),
+    120px 110px 0 rgba(248, 252, 255, 0.88),
+    -48px 90px 0 rgba(248, 252, 255, 0.66);
+  animation: mote-fall 1.6s linear infinite;
+}
+.lake-lamp {
+  position: absolute;
+  z-index: 4;
+  width: 22px;
+  height: 36px;
+  margin: -34px 0 0 -11px;
+  pointer-events: none;
+}
+.lake-lamp i {
+  display: block;
+  width: 14px;
+  height: 18px;
+  margin: 8px auto 0;
+  border-radius: 8px 8px 5px 5px;
+  background: radial-gradient(circle at 50% 38%, #fff6d0, #e8a24a 58%, #c4513a);
+  box-shadow: 0 0 16px rgba(255, 196, 80, 0.9);
+  animation: lamp-bob 3.4s ease-in-out infinite;
+}
+.lake-lamp i::after {
+  content: "";
+  display: block;
+  width: 2px;
+  height: 8px;
+  margin: -8px auto 0;
+  background: #6b4423;
+}
+@keyframes lamp-bob { 50% { transform: translateY(5px); } }
+.emote-bubble.tea-mark { bottom: calc(100% + 20px); }
+@media (prefers-reduced-motion: reduce) {
+  .season-veil i { display: none !important; }
+  .lake-lamp i { animation: none !important; transform: none !important; }
 }

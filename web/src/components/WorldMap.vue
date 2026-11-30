@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 世界地图：固定岛屿布局，显示等级解锁，并按当前位置决定航标传送是否可用。 */
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { mapThumb } from '../game/art'
 import { useGame } from '../stores/game'
 
@@ -90,6 +90,33 @@ async function go(id: string) {
 const flagName = ref('')
 const marks = computed(() => (game.profile?.marks ?? []) as { id: string; name: string; mapId: string; x: number; y: number }[])
 const inWorld = computed(() => Boolean(game.snap?.self))
+const slipName = ref('')
+const slipMap = ref('')
+const slips = computed(() => (game.profile?.folio?.pins ?? []) as { id: string; mapId: string; name: string }[])
+const places = computed(() => (game.profile?.folio?.places ?? []) as { id: string; name: string }[])
+const openPlaces = computed(() => places.value.filter((place) => !slips.value.some((pin) => pin.mapId === place.id)))
+const recallMap = computed(() => slips.value.find((pin) => pin.id === game.profile?.folio?.recall)?.mapId || '')
+const slipCap = computed(() => Number(game.profile?.folio?.cap || 4))
+
+function booked(id: string) {
+  return slips.value.some((pin) => pin.mapId === id)
+}
+
+watch(openPlaces, (list) => {
+  if (!list.some((place) => place.id === slipMap.value)) slipMap.value = list[0]?.id || ''
+}, { immediate: true })
+
+async function pinSlip() {
+  const mapId = slipMap.value || openPlaces.value[0]?.id
+  const name = slipName.value.trim()
+  if (!mapId || !name) return
+  await game.act('/api/bookmark', { mapId, name })
+  slipName.value = ''
+}
+
+async function recallSlip(id: string) {
+  await game.act('/api/bookmark/open', { id })
+}
 
 function walkMark(mark: { mapId: string; x: number; y: number }) {
   if (mark.mapId !== hereId.value) return
@@ -128,13 +155,14 @@ async function dropFlag() {
       v-for="node in nodes"
       :key="node.id"
       class="isle"
-      :class="{ here: node.id === hereId, locked: !unlocked(node.id), ready: canGo(node.id) }"
+      :class="{ here: node.id === hereId, locked: !unlocked(node.id), ready: canGo(node.id), recalled: recallMap === node.id, booked: booked(node.id) }"
       :style="{ left: node.x + '%', top: node.y + '%' }"
       :disabled="node.id !== 'dungeon_ruins' && !canGo(node.id)"
       @click="openIsle(node.id)"
     >
       <img :src="mapThumb(node.id)" alt="" />
       <b>{{ byId[node.id]?.name ?? node.id }}</b>
+      <small v-if="booked(node.id)" class="slip">已夹</small>
       <small v-if="node.id === hereId">你在这里</small>
       <small v-else-if="node.id === 'dungeon_ruins'">{{ unlocked(node.id) ? '看门槛' : (byId[node.id]?.unlockLevel + ' 级门槛') }}</small>
       <small v-else-if="!unlocked(node.id)">{{ byId[node.id]?.unlockLevel }} 级解锁</small>
@@ -159,5 +187,24 @@ async function dropFlag() {
   <div class="row" style="margin-top: 8px">
     <input v-model="flagName" maxlength="6" placeholder="旗子的名字" :disabled="!inWorld || marks.length >= 3" @keydown.enter="dropFlag" />
     <button class="btn lantern" :disabled="!inWorld || !flagName.trim() || marks.length >= 3" @click="dropFlag">插在脚下</button>
+  </div>
+  <h3>地图书签</h3>
+  <p class="lede">记下已经去过的地方，最多 {{ slipCap }} 面。点「在图上找」只把这处圈出来。要过去仍用航标、门或回城。书签不传送，野外也不能靠它回星落镇。</p>
+  <p v-if="!slips.length" class="empty">还没有书签。先去过一处，再给它起个 1 到 6 个字的名字。</p>
+  <div v-for="pin in slips" :key="pin.id" class="item" :class="{ on: recallMap === pin.mapId }">
+    <span>{{ pin.name }}<small> · {{ byId[pin.mapId]?.name ?? '路上' }}</small></span>
+    <span class="row">
+      <button type="button" class="btn" @click="recallSlip(pin.id)">在图上找</button>
+      <button v-if="canGo(pin.mapId)" type="button" class="btn light" @click="go(pin.mapId)">仍用航标</button>
+      <small v-else-if="pin.mapId !== hereId">不传送</small>
+      <button type="button" class="btn light" @click="game.act('/api/bookmark/forget', { id: pin.id })">揭下</button>
+    </span>
+  </div>
+  <div class="row" style="margin-top: 8px">
+    <select v-model="slipMap" :disabled="!openPlaces.length || slips.length >= slipCap">
+      <option v-for="place in openPlaces" :key="place.id" :value="place.id">{{ place.name }}</option>
+    </select>
+    <input v-model="slipName" maxlength="6" placeholder="书签的名字" :disabled="slips.length >= slipCap" @keydown.enter="pinSlip" />
+    <button type="button" class="btn lantern" :disabled="!slipName.trim() || !openPlaces.length || slips.length >= slipCap" @click="pinSlip">记下</button>
   </div>
 </template>

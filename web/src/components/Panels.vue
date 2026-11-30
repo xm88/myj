@@ -106,6 +106,8 @@ const titles: Record<string, string> = {
   looks: '衣橱',
   cast: '抛竿',
   pinch: '采露',
+  tea: '茶席',
+  lamp: '河灯',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -139,7 +141,9 @@ const kicker = computed(() => {
     looks: '记下三套样子。换上只改衣色、绦带和坐骑预览',
     cast: '星落镇或月光湖抛一次竿。不涨采集熟练',
     pinch: '翠叶森林采一枝露芽。不涨采集熟练',
-    merit: '六枚印只挂在板上。不加属性，也不进名字',
+    tea: '星落镇坐一会儿。话是现成的，不送东西',
+    lamp: '月光湖一天一盏。不钓鱼，也不改抛竿',
+    merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
     stall: '买家支付标价，旅税从卖家手里扣。招牌和架子不改税',
@@ -306,6 +310,10 @@ const previewLook = computed(() => lookForSelf(game.profile?.weaponType, shownDy
 const trailName = ref('')
 const visitName = ref('')
 const visitPick = ref('gate')
+const teaName = ref('')
+const teaPick = ref('own')
+const teaWithPick = ref('across')
+const teaMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -333,6 +341,23 @@ const pinchLeft = computed(() => Math.max(0, pinchUntil.value - clock.value))
 const pinchReadyNow = computed(() => pinchLeft.value <= 0)
 const visitLines = computed(() => (game.profile?.visit?.lines ?? []) as { id: string; text: string }[])
 const sprigCount = computed(() => Number(game.profile?.sprig || 0))
+const teaAlone = computed(() => (game.profile?.tea?.alone ?? []) as { id: string; text: string }[])
+const teaWithLines = computed(() => (game.profile?.tea?.with ?? []) as { id: string; text: string }[])
+const teaLeft = computed(() => Math.max(0, Number(game.profile?.tea?.until || 0) - clock.value))
+const teaReadyNow = computed(() => teaLeft.value <= 0)
+const onLake = computed(() => (game.snap?.mapId || game.profile?.mapId) === 'wild_moonlake')
+const lampToday = computed(() => Boolean(game.profile?.lamp?.today))
+const lampRows = computed(() => (game.profile?.lamp?.rows ?? []) as { name?: string }[])
+
+function sitTea() {
+  if (!teaReadyNow.value) return
+  if (teaMode.value === 'with') {
+    if (!teaName.value.trim()) return
+    void game.act('/api/tea', { id: teaWithPick.value, name: teaName.value.trim() })
+    return
+  }
+  void game.act('/api/tea', { id: teaPick.value })
+}
 
 async function applyDye(id: string) {
   await game.act('/api/dye', { id: id === 'tea' ? '' : id })
@@ -1110,8 +1135,69 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </div>
       </template>
 
+      <template v-else-if="game.panel === 'tea'">
+        <div class="cast-board">
+          <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+            <path d="M18 26 H58 V40 C58 50 48 56 38 56 C28 56 18 50 18 40 Z" fill="#f4e2c4" stroke="#6b4423" stroke-width="2" />
+            <path d="M58 30 H70 C76 30 76 42 68 42 H58" fill="none" stroke="#6b4423" stroke-width="2" />
+            <path d="M30 22 C32 16 36 16 38 22" fill="none" stroke="#c9a15a" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M24 60 H54" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <div>
+            <h3>坐一会儿</h3>
+            <p class="lede">茶席只在星落镇。可以自己坐，也可以请已经在镇上的好友。话从下面选，不能自己写，也不送东西。</p>
+            <p class="lede">不加金币，不改属性。人还能走动。{{ teaReadyNow ? '可以入座。' : '茶还温着，再等 ' + Math.ceil(teaLeft / 1000) + ' 秒。' }}</p>
+          </div>
+        </div>
+        <div class="seg thin">
+          <button type="button" :class="{ on: teaMode === 'alone' }" @click="teaMode = 'alone'">自己坐</button>
+          <button type="button" :class="{ on: teaMode === 'with' }" @click="teaMode = 'with'">请好友</button>
+        </div>
+        <template v-if="teaMode === 'alone'">
+          <div v-for="line in teaAlone" :key="line.id" class="item" :class="{ on: teaPick === line.id }">
+            <span>{{ line.text }}</span>
+            <button type="button" class="btn light" @click="teaPick = line.id">选这句</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="row">
+            <input v-model="teaName" placeholder="好友名字" />
+          </div>
+          <div v-for="line in teaWithLines" :key="line.id" class="item" :class="{ on: teaWithPick === line.id }">
+            <span>{{ line.text }}</span>
+            <button type="button" class="btn light" @click="teaWithPick = line.id">选这句</button>
+          </div>
+        </template>
+        <div class="row">
+          <button type="button" class="btn lantern" :disabled="!teaReadyNow || (teaMode === 'with' && !teaName.trim())" @click="sitTea">入座</button>
+        </div>
+      </template>
+
+      <template v-else-if="game.panel === 'lamp'">
+        <div class="cast-board">
+          <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+            <path d="M44 8 V18" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+            <path d="M30 22 H58 L52 48 H36 Z" fill="#f6d48a" stroke="#c4513a" stroke-width="2" />
+            <circle cx="44" cy="34" r="6" fill="#fff6d2" />
+            <path d="M34 52 H54" stroke="#3d7f8a" stroke-width="3" stroke-linecap="round" />
+            <path d="M28 58 H60" stroke="#1c4a58" stroke-width="2" stroke-linecap="round" opacity="0.45" />
+          </svg>
+          <div>
+            <h3>放一盏</h3>
+            <p class="lede">人在{{ game.profile?.lamp?.mapName || '月光湖' }}边上，一天放一盏。灯停在水面上，只供看。</p>
+            <p class="lede">不钓鱼，不改抛竿，也不动背包。湖上现在 {{ game.profile?.lamp?.count || 0 }}/{{ game.profile?.lamp?.cap || 12 }} 盏。</p>
+            <p class="lede">{{ lampToday ? '今天这一盏已经放过了。' : (onLake ? '今天还可以放一盏。' : '先到月光湖再放。') }}</p>
+            <button type="button" class="btn lantern" :disabled="lampToday || !onLake" @click="game.act('/api/lamp')">放河灯</button>
+          </div>
+        </div>
+        <p v-if="!lampRows.length" class="empty">今天的湖面上还没有灯。</p>
+        <div v-for="(lamp, index) in lampRows" :key="index" class="item">
+          <span>{{ lamp.name || '河灯' }}<small> · 水面上</small></span>
+        </div>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来：采露、登门、抛竿、路谊、招呼、今日有闲。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>
@@ -1478,6 +1564,7 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
               <button v-if="friend.incoming" class="btn light" @click="game.act('/api/friends/remove', { id: friend.id }).then(loadSide)">回绝</button>
               <button v-if="friend.status === 'accepted'" class="btn" @click="openWhisper(friend.name)">私聊</button>
               <button v-if="friend.status === 'accepted'" class="btn light" @click="visitName = friend.name; socialTab = 'visit'">留露</button>
+              <button v-if="friend.status === 'accepted'" class="btn light" @click="teaName = friend.name; teaMode = 'with'; game.panel = 'tea'">同坐</button>
               <button v-if="friend.status === 'accepted' && !friend.bonded && !friend.pledged" class="btn light" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">邀同行</button>
               <button v-if="friend.pledgeIn && !friend.bonded" class="btn" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">答应</button>
               <button v-if="friend.bonded" class="btn light" @click="game.act('/api/friends/break').then(loadSide)">散了</button>

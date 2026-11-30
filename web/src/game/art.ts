@@ -212,8 +212,16 @@ const itemIconUrl: Record<string, string> = {
   relic_egg: '/art/fi-item-egg.jpg',
 }
 
+/** 露芽是这一版新的小东西，用矢量画，不借别的道具图。 */
+const dewSprigIcon =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#f4e4c4"/><path d="M32 52 V24" stroke="#3e6b3a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M32 36 C22 32 16 22 18 14 C28 16 32 26 32 36Z" fill="#7aaa84" stroke="#2f4a28" stroke-width="1.4"/><path d="M32 30 C42 26 50 16 48 12 C38 14 34 22 32 30Z" fill="#d5e2b0" stroke="#2f4a28" stroke-width="1.4"/><circle cx="32" cy="16" r="2.4" fill="#e6c56a" stroke="#6b4423" stroke-width="1"/></svg>',
+  )
+
 /** 背包、拍卖、制造用的物品圆徽。同一种武器或部位共用一张图。 */
 export function itemIcon(templateId: string): string {
+  if (templateId === 'dew_sprig') return dewSprigIcon
   let path = itemIconUrl[templateId]
   if (!path && templateId.startsWith('wpn_sword')) path = files.sword
   if (!path && templateId.startsWith('wpn_great')) path = files.great

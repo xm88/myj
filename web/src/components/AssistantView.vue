@@ -22,6 +22,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 /** 将派遣结束时间转换为剩余分钟，已结束时显示可领取状态。 */
 const castReadyNow = computed(() => clock.value >= Number(game.profile?.castUntil || 0))
+const pinchReadyNow = computed(() => clock.value >= Number(game.profile?.pinchUntil || 0))
+const sealLit = computed(() => (game.profile?.seals ?? []).filter((seal: { open?: boolean }) => seal.open).length)
 
 function remain(endsAt: number) {
   const left = Math.max(0, endsAt - clock.value)
@@ -83,7 +85,7 @@ function remain(endsAt: number) {
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'social'">
           <div class="card-top"><b>好友</b><small>驿站 {{ game.profile?.unreadMail || 0 }}</small></div>
-          <p>私聊、短信和同行。短信不带东西。</p>
+          <p>私聊、短信和登门。短信不带东西。登门一天留一枝露芽。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'guild'">
           <div class="card-top"><b>公会</b><small>{{ game.profile?.guild?.name ?? '未加入' }}</small></div>
@@ -96,6 +98,14 @@ function remain(endsAt: number) {
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'cast'">
           <div class="card-top"><b>抛竿</b><small>{{ castReadyNow ? '可抛' : '歇着' }}</small></div>
           <p>星落镇或月光湖钓一条银鳞鱼。不涨熟练。</p>
+        </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'pinch'">
+          <div class="card-top"><b>采露</b><small>{{ pinchReadyNow ? '可采' : '歇着' }}</small></div>
+          <p>翠叶森林捏一枝露芽。不涨熟练，也不能卖。</p>
+        </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'merit'">
+          <div class="card-top"><b>功绩</b><small>{{ sealLit }}/{{ game.profile?.seals?.length || 6 }}</small></div>
+          <p>板上的印只供看。不加属性，也不挂到名字上。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>

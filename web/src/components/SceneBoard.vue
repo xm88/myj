@@ -100,6 +100,20 @@ const chunks = computed<Chunk[]>(() => {
   }]
 })
 const hereChunk = computed(() => chunks.value.find((chunk) => chunk.id === mapId.value) ?? chunks.value[0])
+/** 镇灯只在星落镇的清晨、黄昏和夜里铺一层。不改坐标和属性。 */
+const townKind = computed(() => hereChunk.value?.kind || '')
+const townDawn = computed(() => townKind.value === 'town' && periodId.value === 'morning')
+const townLamps = computed(() => {
+  if (townKind.value !== 'town') return [] as { left: string; top: string }[]
+  const period = periodId.value
+  if (period !== 'dusk' && period !== 'night' && period !== 'late') return []
+  return [
+    { left: '18%', top: '70%' },
+    { left: '42%', top: '56%' },
+    { left: '66%', top: '74%' },
+    { left: '82%', top: '48%' },
+  ]
+})
 const selfWorld = computed(() => {
   if (self.value.worldX != null && self.value.worldY != null) return { x: Number(self.value.worldX), y: Number(self.value.worldY) }
   const origin = hereChunk.value
@@ -501,6 +515,10 @@ const floats = computed(() => {
       :style="chunkBox(chunk)"
     />
     <div class="atmo" :class="['atmo-' + periodId, weatherId === 'clear' ? '' : 'sky-' + weatherId]" />
+    <div v-if="townDawn" class="town-glow glow-morning" aria-hidden="true" />
+    <div v-if="townLamps.length" class="town-glow" :class="'glow-' + periodId" aria-hidden="true">
+      <i v-for="(lamp, index) in townLamps" :key="index" :style="{ left: lamp.left, top: lamp.top }" />
+    </div>
     <div v-if="moteKind" class="motes" :class="moteKind" aria-hidden="true">
       <i v-for="n in 14" :key="n" :style="{ left: ((n * 7.1) % 100) + '%', animationDelay: (n * 0.17) + 's' }" />
     </div>

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS players (
   cast_at INTEGER NOT NULL DEFAULT 0,
   sash_id TEXT NOT NULL DEFAULT '',
   looks TEXT NOT NULL DEFAULT '[]',
+  hearth TEXT NOT NULL DEFAULT '{}',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );

@@ -168,6 +168,7 @@ func (a *App) profile(id string) M {
 	s["regards"] = a.regardList(id)
 	a.fillNamecard(s, id)
 	a.fillLeisure(s, id)
+	a.fillHearth(s, id)
 	return s
 }
 

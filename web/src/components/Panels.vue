@@ -108,6 +108,7 @@ const titles: Record<string, string> = {
   pinch: '采露',
   tea: '茶席',
   lamp: '河灯',
+  lane: '巷里',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -143,6 +144,7 @@ const kicker = computed(() => {
     pinch: '翠叶森林采一枝露芽。不涨采集熟练',
     tea: '星落镇坐一会儿。话是现成的，不送东西',
     lamp: '月光湖一天一盏。不钓鱼，也不改抛竿',
+    lane: '星落镇弹一曲、对一手、喂一次雀，或在檐下停一下',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -314,6 +316,12 @@ const teaName = ref('')
 const teaPick = ref('own')
 const teaWithPick = ref('across')
 const teaMode = ref<'alone' | 'with'>('alone')
+const laneTab = ref<'qin' | 'board' | 'bird' | 'eave'>('qin')
+const qinPick = ref('fall')
+const boardPick = ref('first')
+const boardWithPick = ref('quiet')
+const boardName = ref('')
+const boardMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -348,6 +356,27 @@ const teaReadyNow = computed(() => teaLeft.value <= 0)
 const onLake = computed(() => (game.snap?.mapId || game.profile?.mapId) === 'wild_moonlake')
 const lampToday = computed(() => Boolean(game.profile?.lamp?.today))
 const lampRows = computed(() => (game.profile?.lamp?.rows ?? []) as { name?: string }[])
+const qinTunes = computed(() => (game.profile?.lane?.qin?.tunes ?? []) as { id: string; name: string; text: string }[])
+const qinLeft = computed(() => Math.max(0, Number(game.profile?.lane?.qin?.until || 0) - clock.value))
+const qinReadyNow = computed(() => qinLeft.value <= 0)
+const boardAloneLines = computed(() => (game.profile?.lane?.board?.alone ?? []) as { id: string; text: string; reply?: string }[])
+const boardWithLines = computed(() => (game.profile?.lane?.board?.with ?? []) as { id: string; text: string }[])
+const boardLeft = computed(() => Math.max(0, Number(game.profile?.lane?.board?.until || 0) - clock.value))
+const boardReadyNow = computed(() => boardLeft.value <= 0)
+const boardStoneId = computed(() => (boardMode.value === 'with' ? boardWithPick.value : boardPick.value))
+const birdToday = computed(() => Boolean(game.profile?.lane?.bird?.today))
+const birdRows = computed(() => (game.profile?.lane?.bird?.rows ?? []) as { name?: string }[])
+const eaveLeft = computed(() => Math.max(0, Number(game.profile?.lane?.eave?.until || 0) - clock.value))
+const eaveReadyNow = computed(() => eaveLeft.value <= 0)
+const eaveRaining = computed(() => Boolean(game.profile?.lane?.eave?.raining))
+const onTownLane = computed(() => (game.snap?.mapId || game.profile?.mapId) === 'town_starfall')
+
+function stoneCells(id: string) {
+  if (id === 'yield' || id === 'slow') return [4]
+  if (id === 'watch') return []
+  if (id === 'corner') return [0]
+  return [0, 8]
+}
 
 function sitTea() {
   if (!teaReadyNow.value) return
@@ -357,6 +386,38 @@ function sitTea() {
     return
   }
   void game.act('/api/tea', { id: teaPick.value })
+}
+
+function playQin() {
+  if (!qinReadyNow.value) return
+  void game.act('/api/qin', { id: qinPick.value })
+}
+
+function hearQin() {
+  if (!qinReadyNow.value) return
+  void game.act('/api/qin', { listen: true })
+}
+
+function sitBoard() {
+  if (!boardReadyNow.value) return
+  if (boardMode.value === 'with') {
+    if (!boardName.value.trim()) return
+    void game.act('/api/board', { id: boardWithPick.value, name: boardName.value.trim() })
+    return
+  }
+  void game.act('/api/board', { id: boardPick.value })
+}
+
+function walkSquare() {
+  const square = game.profile?.lane?.bird?.square
+  if (!square) return
+  game.go(Number(square.x), Number(square.y))
+}
+
+function walkPorch() {
+  const porch = game.profile?.lane?.eave?.porch
+  if (!porch) return
+  game.go(Number(porch.x), Number(porch.y))
 }
 
 async function applyDye(id: string) {
@@ -1196,8 +1257,117 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </div>
       </template>
 
+      <template v-else-if="game.panel === 'lane'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: laneTab === 'qin' }" @click="laneTab = 'qin'">抚琴</button>
+          <button type="button" :class="{ on: laneTab === 'board' }" @click="laneTab = 'board'">对弈</button>
+          <button type="button" :class="{ on: laneTab === 'bird' }" @click="laneTab = 'bird'">喂雀</button>
+          <button type="button" :class="{ on: laneTab === 'eave' }" @click="laneTab = 'eave'">檐下</button>
+        </div>
+        <template v-if="laneTab === 'qin'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M8 40 H80" stroke="#6b4423" stroke-width="7" stroke-linecap="round" />
+              <path d="M16 36.5 H74 M16 40 H74 M16 43.5 H74" stroke="#e6c56a" stroke-width="1" />
+              <circle cx="80" cy="40" r="3.5" fill="#c4513a" stroke="#6b4423" stroke-width="1" />
+            </svg>
+            <div>
+              <h3>弹一支</h3>
+              <p class="lede">只在星落镇。三支都是现成的，不能自己写。不加金币，也不进茶席。</p>
+              <p class="lede">{{ qinReadyNow ? '弦歇好了。' : '弦还没歇，再等 ' + Math.ceil(qinLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="tune in qinTunes" :key="tune.id" class="item" :class="{ on: qinPick === tune.id }">
+            <span>{{ tune.name }}<small> · {{ tune.text }}</small></span>
+            <button type="button" class="btn light" @click="qinPick = tune.id">选这支</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn lantern" :disabled="!qinReadyNow" @click="playQin">弹</button>
+            <button type="button" class="btn light" :disabled="!qinReadyNow" @click="hearQin">听</button>
+          </div>
+          <p class="lede">听的时候，好友正在弹就听见那一支，否则听见街上按时候排好的。听完不算自己弹过。</p>
+        </template>
+        <template v-else-if="laneTab === 'board'">
+          <div class="cast-board">
+            <div class="lane-board" aria-hidden="true">
+              <i v-for="cell in 9" :key="cell">
+                <b v-if="stoneCells(boardStoneId).includes(cell - 1)" :class="{ pale: cell - 1 === 8 }" />
+              </i>
+            </div>
+            <div>
+              <h3>和{{ game.profile?.lane?.board?.foe || '石棋' }}对坐</h3>
+              <p class="lede">只在星落镇。可以自己对石棋，也可以请已经在镇上的好友。不赌，不记胜负，不改物品。</p>
+              <p class="lede">{{ boardReadyNow ? '可以落子。' : '棋还没收，再等 ' + Math.ceil(boardLeft / 1000) + ' 秒。' }}茶席的话不从这里选。</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: boardMode === 'alone' }" @click="boardMode = 'alone'">对石棋</button>
+            <button type="button" :class="{ on: boardMode === 'with' }" @click="boardMode = 'with'">请好友</button>
+          </div>
+          <template v-if="boardMode === 'alone'">
+            <div v-for="line in boardAloneLines" :key="line.id" class="item" :class="{ on: boardPick === line.id }">
+              <span>{{ line.text }}<small v-if="line.reply"> · {{ line.reply }}</small></span>
+              <button type="button" class="btn light" @click="boardPick = line.id">选这手</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="boardName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in boardWithLines" :key="line.id" class="item" :class="{ on: boardWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="boardWithPick = line.id">选这手</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn lantern" :disabled="!boardReadyNow || (boardMode === 'with' && !boardName.trim())" @click="sitBoard">落子</button>
+          </div>
+        </template>
+        <template v-else-if="laneTab === 'bird'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 40 C28 28 40 26 48 34 C56 26 70 30 66 42 C58 48 40 50 28 44 Z" fill="#8a6a48" stroke="#3a2412" stroke-width="1.4" />
+              <path d="M48 34 L62 24" stroke="#3a2412" stroke-width="1.6" stroke-linecap="round" />
+              <circle cx="30" cy="36" r="1.4" fill="#2a2118" />
+              <path d="M24 52 H64" stroke="#c9a15a" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>撒一把</h3>
+              <p class="lede">一天一次，人要站在星落镇广场中间。碎渣不进背包，也不是露芽。</p>
+              <p class="lede">广场上现在 {{ game.profile?.lane?.bird?.count || 0 }}/{{ game.profile?.lane?.bird?.cap || 8 }} 处。{{ birdToday ? '今天已经撒过了。' : '今天还可以撒一把。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkSquare">走到广场</button>
+            <button type="button" class="btn lantern" :disabled="birdToday || !onTownLane" @click="game.act('/api/birds')">喂雀</button>
+          </div>
+          <p v-if="!birdRows.length" class="empty">广场上这会儿没有麻雀。</p>
+          <div v-for="(bird, index) in birdRows" :key="index" class="item">
+            <span>{{ bird.name || '麻雀' }}<small> · 看着碎渣</small></span>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M8 28 L44 8 L80 28" fill="none" stroke="#6b4423" stroke-width="4" stroke-linejoin="round" />
+              <path d="M18 28 V54 H70 V28" fill="none" stroke="#6b4423" stroke-width="2" />
+              <path d="M40 54 V36 H54 V54" fill="none" stroke="#c9a15a" stroke-width="2" />
+            </svg>
+            <div>
+              <h3>北屋檐下</h3>
+              <p class="lede">街上细雨已经铺着的时候，走到北屋南檐，衣角能干一小会儿。雨还在下，步子不变。</p>
+              <p class="lede">{{ eaveRaining ? '星落镇这会儿有细雨。' : '街上这会儿没下雨。' }}{{ eaveReadyNow ? '' : ' 衣角还干着，再等 ' + Math.ceil(eaveLeft / 1000) + ' 秒。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkPorch">走到檐下</button>
+            <button type="button" class="btn lantern" :disabled="!eaveRaining || !eaveReadyNow" @click="game.act('/api/eave')">躲一会儿</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>
@@ -1565,6 +1735,7 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
               <button v-if="friend.status === 'accepted'" class="btn" @click="openWhisper(friend.name)">私聊</button>
               <button v-if="friend.status === 'accepted'" class="btn light" @click="visitName = friend.name; socialTab = 'visit'">留露</button>
               <button v-if="friend.status === 'accepted'" class="btn light" @click="teaName = friend.name; teaMode = 'with'; game.panel = 'tea'">同坐</button>
+              <button v-if="friend.status === 'accepted'" class="btn light" @click="boardName = friend.name; boardMode = 'with'; laneTab = 'board'; game.panel = 'lane'">对弈</button>
               <button v-if="friend.status === 'accepted' && !friend.bonded && !friend.pledged" class="btn light" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">邀同行</button>
               <button v-if="friend.pledgeIn && !friend.bonded" class="btn" @click="game.act('/api/friends/pledge', { name: friend.name }).then(loadSide)">答应</button>
               <button v-if="friend.bonded" class="btn light" @click="game.act('/api/friends/break').then(loadSide)">散了</button>

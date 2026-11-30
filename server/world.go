@@ -67,7 +67,7 @@ func (a *App) attach(id string, p *Peer) {
 	l := a.live[id]
 	if l == nil {
 		r := a.player(id)
-		s := M{"id": id, "userId": r["user_id"], "name": r["name"], "level": r["level"], "exp": r["exp"], "gold": r["gold"], "mapId": r["map_id"], "x": r["x"], "y": r["y"], "hp": r["hp"], "mp": r["mp"], "weaponType": r["weapon_type"], "loadout": arr(parse(str(r["skill_loadout"]))), "buffs": objects(parse(str(r["buffs"]))), "mount": str(r["mount_preview"]), "dye": str(r["dye_id"]), "sash": str(r["sash_id"]), "castUntil": num(r["cast_at"]), "pinchUntil": num(obj(parse(str(r["hearth"])))["pinchAt"]), "teaAt": num(obj(parse(str(r["folio"])))["teaAt"]), "safe": false, "armed": a.hasWeapon(id), "inputX": 0, "inputY": 0, "destX": nil, "destY": nil, "targetId": nil, "shield": 0, "invulnUntil": 0, "attackAt": 0, "lastCombatAt": 0, "chatAt": 0, "disconnectAt": 0, "eventSeq": 1}
+		s := M{"id": id, "userId": r["user_id"], "name": r["name"], "level": r["level"], "exp": r["exp"], "gold": r["gold"], "mapId": r["map_id"], "x": r["x"], "y": r["y"], "hp": r["hp"], "mp": r["mp"], "weaponType": r["weapon_type"], "loadout": arr(parse(str(r["skill_loadout"]))), "buffs": objects(parse(str(r["buffs"]))), "mount": str(r["mount_preview"]), "dye": str(r["dye_id"]), "sash": str(r["sash_id"]), "castUntil": num(r["cast_at"]), "pinchUntil": num(obj(parse(str(r["hearth"])))["pinchAt"]), "teaAt": num(obj(parse(str(r["folio"])))["teaAt"]), "qinAt": num(obj(parse(str(r["folio"])))["qinAt"]), "boardAt": num(obj(parse(str(r["folio"])))["boardAt"]), "eaveAt": num(obj(parse(str(r["folio"])))["eaveAt"]), "safe": false, "armed": a.hasWeapon(id), "inputX": 0, "inputY": 0, "destX": nil, "destY": nil, "targetId": nil, "shield": 0, "invulnUntil": 0, "attackAt": 0, "lastCombatAt": 0, "chatAt": 0, "disconnectAt": 0, "eventSeq": 1}
 		stats := a.stats(id, num(r["level"]), str(r["weapon_type"]), s["buffs"])
 		s["hp"] = clamp(num(s["hp"]), 1, num(stats["maxHp"]))
 		s["mp"] = clamp(num(s["mp"]), 0, num(stats["maxMp"]))
@@ -728,7 +728,7 @@ func (a *App) snapshot(l *Live, t float64) M {
 				continue
 			}
 			s := p.State
-			entities = append(entities, M{"id": id, "kind": "player", "templateId": s["weaponType"], "name": s["name"], "level": s["level"], "x": s["x"], "y": s["y"], "hp": s["hp"], "maxHp": p.Stats["maxHp"], "alive": true, "tint": "#f2d48a", "role": "player", "radius": 14, "stalling": str(s["stallId"]) != "", "mount": str(s["mount"]), "dye": str(s["dye"]), "sash": str(s["sash"]), "trail": str(s["trail"]), "emote": shownEmote(s), "tea": shownTea(s), "title": a.plateOf(p)})
+			entities = append(entities, M{"id": id, "kind": "player", "templateId": s["weaponType"], "name": s["name"], "level": s["level"], "x": s["x"], "y": s["y"], "hp": s["hp"], "maxHp": p.Stats["maxHp"], "alive": true, "tint": "#f2d48a", "role": "player", "radius": 14, "stalling": str(s["stallId"]) != "", "mount": str(s["mount"]), "dye": str(s["dye"]), "sash": str(s["sash"]), "trail": str(s["trail"]), "emote": shownEmote(s), "tea": shownTea(s), "qin": shownQin(s), "board": shownBoard(s), "eave": shownEave(s), "title": a.plateOf(p)})
 		}
 		for _, stall := range a.rows("SELECT s.*, p.name AS owner_name FROM stalls s JOIN players p ON p.id=s.player_id WHERE s.open=1 AND s.map_id=?", i.MapID) {
 			entities = append(entities, M{"id": "stall:" + str(stall["id"]), "kind": "stall", "stallId": stall["id"], "name": stall["title"], "sign": str(stall["sign"]), "owner": stall["owner_name"], "x": stall["x"], "y": stall["y"], "alive": true})
@@ -766,6 +766,9 @@ func (a *App) snapshot(l *Live, t float64) M {
 	}
 	self["emote"] = shownEmote(l.State)
 	self["tea"] = shownTea(l.State)
+	self["qin"] = shownQin(l.State)
+	self["board"] = shownBoard(l.State)
+	self["eave"] = shownEave(l.State)
 	self["title"] = a.plateOf(l)
 	self["maxHp"], self["maxMp"], self["expMax"] = l.Stats["maxHp"], l.Stats["maxMp"], expNext(num(l.State["level"]))
 	self["swing"] = math.Max(0, num(l.State["attackAt"])-t)
@@ -788,6 +791,9 @@ func (a *App) snapshot(l *Live, t float64) M {
 	}
 	if mapID == lampMap {
 		snap["lamps"] = a.lampSpots()
+	}
+	if mapID == laneTown {
+		snap["birds"] = a.birdSpots()
 	}
 	if follow := a.followOf(str(l.State["id"])); follow != nil {
 		snap["follow"] = follow

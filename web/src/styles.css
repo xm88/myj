@@ -2811,7 +2811,122 @@ button.item { width: 100%; text-align: left; color: inherit; }
 }
 @keyframes lamp-bob { 50% { transform: translateY(5px); } }
 .emote-bubble.tea-mark { bottom: calc(100% + 20px); }
+.lane-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 40px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.lane-marks .emote-bubble { position: static; transform: none; }
+.lane-board {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #e7d3a4;
+  border: 2px solid #6b4423;
+}
+.lane-board i {
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(107, 68, 35, 0.35);
+}
+.lane-board b {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #2a2118;
+  border: 1px solid #2a2118;
+}
+.lane-board b.pale { background: #f6edd6; }
+.porch-mark {
+  position: absolute;
+  z-index: 4;
+  width: 28px;
+  height: 22px;
+  margin: -28px 0 0 -14px;
+  border: 1px solid #6b4423;
+  background: #c9a15a;
+  color: #3a1c0c;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sparrow {
+  position: absolute;
+  z-index: 9;
+  width: 32px;
+  height: 18px;
+  pointer-events: none;
+}
+.sparrow svg {
+  display: block;
+  width: 32px;
+  height: 18px;
+  overflow: visible;
+  filter: drop-shadow(0 1px 0 #fff6e0);
+  animation: sparrow-hop 1.8s ease-in-out infinite;
+}
+@keyframes sparrow-hop { 50% { transform: translateY(-4px); } }
+.qin-notes {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 64px);
+  width: 28px;
+  height: 16px;
+  margin-left: -14px;
+  pointer-events: none;
+}
+.qin-notes i {
+  position: absolute;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50% 50% 50% 0;
+  background: #e6c56a;
+  animation: qin-rise 1.6s ease-in-out infinite;
+}
+.qin-notes i:nth-child(2) { left: 10px; animation-delay: 0.3s; }
+.qin-notes i:nth-child(3) { left: 20px; animation-delay: 0.6s; }
+@keyframes qin-rise { 50% { transform: translateY(-6px); opacity: 0.45; } }
+.eave-hem {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  width: 46px;
+  height: 16px;
+  margin-left: -23px;
+  pointer-events: none;
+}
+.eave-hem::before {
+  content: "";
+  display: block;
+  height: 8px;
+  background: #6b4423;
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
+}
+.eave-hem i {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  width: 2px;
+  height: 7px;
+  background: rgba(248, 252, 255, 0.92);
+  box-shadow: 18px 0 0 rgba(248, 252, 255, 0.75);
+  animation: eave-drip 1.3s linear infinite;
+}
+@keyframes eave-drip { to { transform: translateY(6px); opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) {
   .season-veil i { display: none !important; }
   .lake-lamp i { animation: none !important; transform: none !important; }
+  .qin-notes { display: none !important; }
+  .sparrow svg { animation: none !important; transform: none !important; }
+  .eave-hem i { display: none !important; }
 }

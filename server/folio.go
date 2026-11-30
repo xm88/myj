@@ -322,4 +322,5 @@ func (a *App) fillFolio(s M, id string) {
 		"count": len(lamps), "cap": lampCap, "rows": a.lampSpots(),
 	}
 	s["veils"] = veilCatalog
+	a.fillLane(s, id)
 }

@@ -113,6 +113,7 @@ const titles: Record<string, string> = {
   niche: '龛前',
   bed: '西圃',
   hall: '东塾',
+  stove: '南灶',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -153,6 +154,7 @@ const kicker = computed(() => {
     niche: '星落镇上一次香、摇一下铃、供一份果，或问一声安',
     bed: '星落镇培一下土、插一枝、拂一下叶，或问一声圃',
     hall: '星落镇研一下墨、铺一张纸、拂一下案，或问一声句',
+    stove: '星落镇添一把柴、温一碗粥、拂一下灶，或问一声灶',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -352,6 +354,12 @@ const sayPick = ref('still')
 const sayWithPick = ref('share')
 const sayName = ref('')
 const sayMode = ref<'alone' | 'with'>('alone')
+const stoveTab = ref<'wood' | 'bowl' | 'soot' | 'kin'>('wood')
+const bowlPick = ref('clear')
+const kinPick = ref('still')
+const kinWithPick = ref('share')
+const kinName = ref('')
+const kinMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -444,6 +452,17 @@ const sayLeft = computed(() => Math.max(0, Number(game.profile?.hall?.say?.until
 const sayReadyNow = computed(() => sayLeft.value <= 0)
 const inkRows = computed(() => (game.profile?.hall?.ink?.rows ?? []) as { name?: string }[])
 const sheetRows = computed(() => (game.profile?.hall?.sheet?.rows ?? []) as { name?: string; sheetName?: string }[])
+const stoveBowls = computed(() => (game.profile?.stove?.bowl?.bowls ?? []) as { id: string; name: string; color?: string; text: string }[])
+const kinAloneLines = computed(() => (game.profile?.stove?.kin?.alone ?? []) as { id: string; text: string }[])
+const kinWithLines = computed(() => (game.profile?.stove?.kin?.with ?? []) as { id: string; text: string }[])
+const woodToday = computed(() => Boolean(game.profile?.stove?.wood?.today))
+const bowlToday = computed(() => Boolean(game.profile?.stove?.bowl?.today))
+const sootLeft = computed(() => Math.max(0, Number(game.profile?.stove?.soot?.until || 0) - clock.value))
+const sootReadyNow = computed(() => sootLeft.value <= 0)
+const kinLeft = computed(() => Math.max(0, Number(game.profile?.stove?.kin?.until || 0) - clock.value))
+const kinReadyNow = computed(() => kinLeft.value <= 0)
+const woodRows = computed(() => (game.profile?.stove?.wood?.rows ?? []) as { name?: string }[])
+const bowlRows = computed(() => (game.profile?.stove?.bowl?.rows ?? []) as { name?: string; bowlName?: string }[])
 const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
 const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
@@ -583,6 +602,27 @@ function askSay() {
     return
   }
   void game.act('/api/say', { id: sayPick.value })
+}
+
+function walkStove(kind: 'wood' | 'bowl' | 'soot' | 'kin') {
+  const spot = game.profile?.stove?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function warmBowl() {
+  if (bowlToday.value) return
+  void game.act('/api/bowl', { id: bowlPick.value })
+}
+
+function askStove() {
+  if (!kinReadyNow.value) return
+  if (kinMode.value === 'with') {
+    if (!kinName.value.trim()) return
+    void game.act('/api/stove', { id: kinWithPick.value, name: kinName.value.trim() })
+    return
+  }
+  void game.act('/api/stove', { id: kinPick.value })
 }
 
 async function applyDye(id: string) {
@@ -1978,8 +2018,122 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'stove'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: stoveTab === 'wood' }" @click="stoveTab = 'wood'">添柴</button>
+          <button type="button" :class="{ on: stoveTab === 'bowl' }" @click="stoveTab = 'bowl'">温粥</button>
+          <button type="button" :class="{ on: stoveTab === 'soot' }" @click="stoveTab = 'soot'">拂灶</button>
+          <button type="button" :class="{ on: stoveTab === 'kin' }" @click="stoveTab = 'kin'">问灶</button>
+        </div>
+        <template v-if="stoveTab === 'wood'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 40 H72 V52 H16 Z" fill="#6b4423" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M24 40 L32 18" stroke="#8a6244" stroke-width="4" stroke-linecap="round" />
+              <path d="M40 40 L46 16" stroke="#c4513a" stroke-width="4" stroke-linecap="round" />
+              <path d="M56 40 L50 20" stroke="#e6c56a" stroke-width="4" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>添一把</h3>
+              <p class="lede">一天一次，人要站在星落镇南边的柴架上。柴不进背包，也不涨采集熟练。</p>
+              <p class="lede">灶上现在 {{ game.profile?.stove?.wood?.count || 0 }}/{{ game.profile?.stove?.wood?.cap || 6 }} 处。{{ woodToday ? '今天已经添过了。' : '今天还可以添一把。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStove('wood')">走到柴架</button>
+            <button type="button" class="btn lantern" :disabled="woodToday || !onTownLane" @click="game.act('/api/wood')">添柴</button>
+          </div>
+          <p v-if="!woodRows.length" class="empty">柴架上这会儿还是空的。</p>
+          <div v-for="(row, index) in woodRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 添过</small></span>
+          </div>
+        </template>
+        <template v-else-if="stoveTab === 'bowl'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M22 48 H66 V54 H22 Z" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M30 28 H52 C52 46 30 46 30 28 Z" fill="#f4ead4" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M56 30 H70 C70 44 56 44 56 30 Z" fill="#e6c56a" stroke="#6b4423" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>温一碗</h3>
+              <p class="lede">只在星落镇南边的粥案。三碗都是现成的，不能自己写。不进背包，也不是茶，不涨料理熟练。</p>
+              <p class="lede">灶上现在 {{ game.profile?.stove?.bowl?.count || 0 }}/{{ game.profile?.stove?.bowl?.cap || 6 }} 碗。{{ bowlToday ? '今天已经温过了。' : '今天还可以温一碗。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="bowl in stoveBowls" :key="bowl.id" class="item" :class="{ on: bowlPick === bowl.id }">
+            <span><i class="swatch" :style="{ background: bowl.color || '#f4ead4' }" />{{ bowl.name }}<small> · {{ bowl.text }}</small></span>
+            <button type="button" class="btn light" @click="bowlPick = bowl.id">选这碗</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStove('bowl')">走到粥案</button>
+            <button type="button" class="btn lantern" :disabled="bowlToday || !onTownLane" @click="warmBowl">温上</button>
+          </div>
+          <p v-if="!bowlRows.length" class="empty">粥案上这会儿还是空的。</p>
+          <div v-for="(bowl, index) in bowlRows" :key="index" class="item">
+            <span>{{ bowl.name || '旅人' }}<small> · {{ bowl.bowlName || '粥' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="stoveTab === 'soot'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 46 H70 V56 H18 Z" fill="#6b4423" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M28 46 V30 H60 V46" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <ellipse cx="44" cy="28" rx="12" ry="6" fill="#2a241c" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M44 22 V12" stroke="#c4513a" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇南边的灶台。不进背包，不扫阶，也不拂案。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ sootReadyNow ? '灶歇好了。' : '灶还没歇，再等 ' + Math.ceil(sootLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStove('soot')">走到灶台</button>
+            <button type="button" class="btn lantern" :disabled="!sootReadyNow || !onTownLane" @click="game.act('/api/soot')">拂灶</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M20 48 H68 V56 H20 Z" fill="#6b4423" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M32 48 V26 H56 V48" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <circle cx="44" cy="22" r="6" fill="#e6c56a" stroke="#c4513a" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇南边的问位。可以自己问这灶，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进东塾。{{ kinReadyNow ? '可以问。' : '灶还没问完，再等 ' + Math.ceil(kinLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: kinMode === 'alone' }" @click="kinMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: kinMode === 'with' }" @click="kinMode = 'with'">请好友</button>
+          </div>
+          <template v-if="kinMode === 'alone'">
+            <div v-for="line in kinAloneLines" :key="line.id" class="item" :class="{ on: kinPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="kinPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="kinName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in kinWithLines" :key="line.id" class="item" :class="{ on: kinWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="kinWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStove('kin')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!kinReadyNow || !onTownLane || (kinMode === 'with' && !kinName.trim())" @click="askStove">问灶</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。塾印是研过墨、铺过纸、拂过案，或问过句。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。塾印是研过墨、铺过纸、拂过案，或问过句。灶印是添过柴、温过粥、拂过灶，或问过灶。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>

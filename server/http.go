@@ -329,6 +329,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.brushLeaf(id)
 		case "/api/bed":
 			a.askPlot(id, s("id"), s("name"))
+		case "/api/ink":
+			a.grindInk(id)
+		case "/api/sheet":
+			a.laySheet(id, s("id"))
+		case "/api/desk":
+			a.dustDesk(id)
+		case "/api/say":
+			a.askSay(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

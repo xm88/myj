@@ -321,6 +321,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.placeOffer(id, s("id"))
 		case "/api/greet":
 			a.askGreet(id, s("id"), s("name"))
+		case "/api/soil":
+			a.heapSoil(id)
+		case "/api/twig":
+			a.plantTwig(id, s("id"))
+		case "/api/leaf":
+			a.brushLeaf(id)
+		case "/api/bed":
+			a.askPlot(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

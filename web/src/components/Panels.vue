@@ -110,6 +110,8 @@ const titles: Record<string, string> = {
   lamp: '河灯',
   lane: '巷里',
   yard: '院落',
+  niche: '龛前',
+  bed: '西圃',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -148,6 +150,7 @@ const kicker = computed(() => {
     lane: '星落镇弹一曲、对一手、喂一次雀，或在檐下停一下',
     yard: '星落镇扫一下阶、晾一条巾、打一桶水，或贴一句笺',
     niche: '星落镇上一次香、摇一下铃、供一份果，或问一声安',
+    bed: '星落镇培一下土、插一枝、拂一下叶，或问一声圃',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -335,6 +338,12 @@ const greetPick = ref('still')
 const greetWithPick = ref('share')
 const greetName = ref('')
 const greetMode = ref<'alone' | 'with'>('alone')
+const bedTab = ref<'soil' | 'twig' | 'leaf' | 'plot'>('soil')
+const twigPick = ref('rush')
+const plotPick = ref('still')
+const plotWithPick = ref('share')
+const plotName = ref('')
+const plotMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -407,6 +416,17 @@ const greetLeft = computed(() => Math.max(0, Number(game.profile?.niche?.greet?.
 const greetReadyNow = computed(() => greetLeft.value <= 0)
 const scentRows = computed(() => (game.profile?.niche?.scent?.rows ?? []) as { name?: string; scentName?: string }[])
 const offerRows = computed(() => (game.profile?.niche?.offer?.rows ?? []) as { name?: string; offerName?: string }[])
+const bedTwigs = computed(() => (game.profile?.bed?.twig?.twigs ?? []) as { id: string; name: string; color?: string; text: string }[])
+const plotAloneLines = computed(() => (game.profile?.bed?.plot?.alone ?? []) as { id: string; text: string }[])
+const plotWithLines = computed(() => (game.profile?.bed?.plot?.with ?? []) as { id: string; text: string }[])
+const soilToday = computed(() => Boolean(game.profile?.bed?.soil?.today))
+const twigToday = computed(() => Boolean(game.profile?.bed?.twig?.today))
+const leafLeft = computed(() => Math.max(0, Number(game.profile?.bed?.leaf?.until || 0) - clock.value))
+const leafReadyNow = computed(() => leafLeft.value <= 0)
+const plotLeft = computed(() => Math.max(0, Number(game.profile?.bed?.plot?.until || 0) - clock.value))
+const plotReadyNow = computed(() => plotLeft.value <= 0)
+const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
+const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
 function stoneCells(id: string) {
   if (id === 'yield' || id === 'slow') return [4]
@@ -502,6 +522,27 @@ function askGreet() {
     return
   }
   void game.act('/api/greet', { id: greetPick.value })
+}
+
+function walkBed(kind: 'soil' | 'twig' | 'leaf' | 'plot') {
+  const spot = game.profile?.bed?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function plantTwig() {
+  if (twigToday.value) return
+  void game.act('/api/twig', { id: twigPick.value })
+}
+
+function askPlot() {
+  if (!plotReadyNow.value) return
+  if (plotMode.value === 'with') {
+    if (!plotName.value.trim()) return
+    void game.act('/api/bed', { id: plotWithPick.value, name: plotName.value.trim() })
+    return
+  }
+  void game.act('/api/bed', { id: plotPick.value })
 }
 
 async function applyDye(id: string) {
@@ -1671,8 +1712,121 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'bed'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: bedTab === 'soil' }" @click="bedTab = 'soil'">培土</button>
+          <button type="button" :class="{ on: bedTab === 'twig' }" @click="bedTab = 'twig'">插枝</button>
+          <button type="button" :class="{ on: bedTab === 'leaf' }" @click="bedTab = 'leaf'">拂叶</button>
+          <button type="button" :class="{ on: bedTab === 'plot' }" @click="bedTab = 'plot'">问圃</button>
+        </div>
+        <template v-if="bedTab === 'soil'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M14 46 C28 40 40 48 52 42 C64 36 74 44 80 40" fill="none" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M22 46 H46 V56 H22 Z" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M50 42 H70 V54 H50 Z" fill="#a67a52" stroke="#3a2412" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>培一下</h3>
+              <p class="lede">一天一次，人要站在星落镇西边的土畦上。土不进背包，也不是井水。</p>
+              <p class="lede">畦上现在 {{ game.profile?.bed?.soil?.count || 0 }}/{{ game.profile?.bed?.soil?.cap || 6 }} 处。{{ soilToday ? '今天已经培过了。' : '今天还可以培一下。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkBed('soil')">走到土畦</button>
+            <button type="button" class="btn lantern" :disabled="soilToday || !onTownLane" @click="game.act('/api/soil')">培土</button>
+          </div>
+          <p v-if="!soilRows.length" class="empty">土畦上这会儿还是平的。</p>
+          <div v-for="(row, index) in soilRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 培过</small></span>
+          </div>
+        </template>
+        <template v-else-if="bedTab === 'twig'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 56 H70" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M32 56 C34 36 28 24 36 14" fill="none" stroke="#7f9a62" stroke-width="3" stroke-linecap="round" />
+              <path d="M52 56 C50 40 58 28 54 16" fill="none" stroke="#c9a15a" stroke-width="3" stroke-linecap="round" />
+              <circle cx="36" cy="14" r="3" fill="#d7e2c4" stroke="#3a2412" stroke-width="1" />
+            </svg>
+            <div>
+              <h3>插一枝</h3>
+              <p class="lede">只在星落镇西边的枝畦。三枝都是现成的，不能自己写。不进背包，也不是露芽。</p>
+              <p class="lede">畦上现在 {{ game.profile?.bed?.twig?.count || 0 }}/{{ game.profile?.bed?.twig?.cap || 6 }} 枝。{{ twigToday ? '今天已经插过了。' : '今天还可以插一枝。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="twig in bedTwigs" :key="twig.id" class="item" :class="{ on: twigPick === twig.id }">
+            <span><i class="swatch" :style="{ background: twig.color || '#d7e2c4' }" />{{ twig.name }}<small> · {{ twig.text }}</small></span>
+            <button type="button" class="btn light" @click="twigPick = twig.id">选这枝</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkBed('twig')">走到枝畦</button>
+            <button type="button" class="btn lantern" :disabled="twigToday || !onTownLane" @click="plantTwig">插上</button>
+          </div>
+          <p v-if="!twigRows.length" class="empty">枝畦上这会儿还是空的。</p>
+          <div v-for="(twig, index) in twigRows" :key="index" class="item">
+            <span>{{ twig.name || '旅人' }}<small> · {{ twig.twigName || '枝' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="bedTab === 'leaf'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 52 V22" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M44 28 C28 20 24 36 44 40 C64 36 60 20 44 28 Z" fill="#7f9a62" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M44 18 C36 8 28 14 32 22" fill="none" stroke="#7f9a62" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇西边的叶畦。不进背包，不喂雀，也不改细雨。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ leafReadyNow ? '叶歇好了。' : '叶还没歇，再等 ' + Math.ceil(leafLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkBed('leaf')">走到叶畦</button>
+            <button type="button" class="btn lantern" :disabled="!leafReadyNow || !onTownLane" @click="game.act('/api/leaf')">拂叶</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 48 C30 40 58 40 72 48" fill="none" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M28 48 V30 H60 V48" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M40 30 V18 H48 V30" fill="#7f9a62" stroke="#3a2412" stroke-width="1.2" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇西边的圃边。可以自己问这畦，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进龛前。{{ plotReadyNow ? '可以问。' : '圃还没问完，再等 ' + Math.ceil(plotLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: plotMode === 'alone' }" @click="plotMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: plotMode === 'with' }" @click="plotMode = 'with'">请好友</button>
+          </div>
+          <template v-if="plotMode === 'alone'">
+            <div v-for="line in plotAloneLines" :key="line.id" class="item" :class="{ on: plotPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="plotPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="plotName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in plotWithLines" :key="line.id" class="item" :class="{ on: plotWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="plotWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkBed('plot')">走到圃边</button>
+            <button type="button" class="btn lantern" :disabled="!plotReadyNow || !onTownLane || (plotMode === 'with' && !plotName.trim())" @click="askPlot">问圃</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>

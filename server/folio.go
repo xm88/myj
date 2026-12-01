@@ -325,4 +325,5 @@ func (a *App) fillFolio(s M, id string) {
 	a.fillLane(s, id)
 	a.fillYard(s, id)
 	a.fillNiche(s, id)
+	a.fillBed(s, id)
 }

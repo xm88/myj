@@ -327,4 +327,5 @@ func (a *App) fillFolio(s M, id string) {
 	a.fillNiche(s, id)
 	a.fillBed(s, id)
 	a.fillHall(s, id)
+	a.fillStove(s, id)
 }

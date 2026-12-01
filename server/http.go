@@ -337,6 +337,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.dustDesk(id)
 		case "/api/say":
 			a.askSay(id, s("id"), s("name"))
+		case "/api/wood":
+			a.stackWood(id)
+		case "/api/bowl":
+			a.warmBowl(id, s("id"))
+		case "/api/soot":
+			a.brushStove(id)
+		case "/api/stove":
+			a.askStove(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

@@ -39,6 +39,7 @@ var sealCatalog = []M{
 	{"id": "bed", "name": "圃印", "need": "在星落镇培过土、插过枝、拂过叶，或问过圃"},
 	{"id": "hall", "name": "塾印", "need": "在星落镇研过墨、铺过纸、拂过案，或问过句"},
 	{"id": "stove", "name": "灶印", "need": "在星落镇添过柴、温过粥、拂过灶，或问过灶"},
+	{"id": "crib", "name": "槽印", "need": "在星落镇添过料、换过料、拂过槽，或问过槽"},
 }
 
 func visitLine(id string) M {
@@ -177,6 +178,9 @@ func (a *App) sealOpen(id string, row M, sid string) bool {
 	case "stove":
 		folio := a.folioRow(id)
 		return num(folio["woodN"]) >= 1 || num(folio["bowlN"]) >= 1 || num(folio["sootN"]) >= 1 || num(folio["kinN"]) >= 1
+	case "crib":
+		folio := a.folioRow(id)
+		return num(folio["hayN"]) >= 1 || num(folio["mashN"]) >= 1 || num(folio["troughN"]) >= 1 || num(folio["oatN"]) >= 1
 	default:
 		return false
 	}

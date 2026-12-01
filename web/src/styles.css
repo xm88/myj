@@ -3364,6 +3364,88 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @keyframes stove-ash { 50% { transform: translateY(-5px); opacity: 0.3; } }
 .ride.stove-bow { animation: stove-bow 800ms ease-in-out 1; transform-origin: 50% 100%; }
 @keyframes stove-bow { 40% { transform: rotate(7deg); } }
+.crib-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 176px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.crib-marks .emote-bubble { position: static; transform: none; }
+.crib-slab {
+  position: absolute;
+  z-index: 2;
+  width: 64px;
+  height: 36px;
+  margin: -6px 0 0 -18px;
+  pointer-events: none;
+}
+.crib-slab svg { display: block; width: 64px; height: 36px; }
+.crib-mark { overflow: visible; }
+.crib-pile {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 14px;
+  pointer-events: none;
+}
+.crib-pile b {
+  display: block;
+  width: 14px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 6px 6px 2px 2px;
+  background: #c6a15a;
+  border: 1px solid #6b4423;
+}
+.crib-chaff {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #e6c56a;
+  animation: crib-chaff 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.crib-chaff:last-child { left: 10px; animation-delay: 0.4s; }
+@keyframes crib-chaff { 50% { transform: translateY(-5px); opacity: 0.35; } }
+.crib-bundle {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 12px;
+  pointer-events: none;
+}
+.crib-bundle b {
+  display: block;
+  width: 14px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 2px;
+  border: 1px solid #6b4423;
+  animation: crib-shift 2.2s ease-in-out infinite;
+}
+@keyframes crib-shift { 50% { transform: translateX(2px); } }
+.crib-ash {
+  position: absolute;
+  top: -6px;
+  left: 6px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #efe2c4;
+  animation: crib-ash 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.crib-ash:last-child { left: 16px; animation-delay: 0.4s; }
+@keyframes crib-ash { 50% { transform: translateY(-5px); opacity: 0.3; } }
+.ride.crib-dip { animation: crib-dip 800ms ease-in-out 1; transform-origin: 50% 100%; }
+@keyframes crib-dip { 40% { transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) {
   .season-veil i { display: none !important; }
   .lake-lamp i { animation: none !important; transform: none !important; }
@@ -3390,4 +3472,8 @@ button.item { width: 100%; text-align: left; color: inherit; }
   .stove-steam { display: none !important; }
   .stove-ash { display: none !important; }
   .ride.stove-bow { animation: none !important; transform: none !important; }
+  .crib-chaff { display: none !important; }
+  .crib-bundle b { animation: none !important; transform: none !important; }
+  .crib-ash { display: none !important; }
+  .ride.crib-dip { animation: none !important; transform: none !important; }
 }

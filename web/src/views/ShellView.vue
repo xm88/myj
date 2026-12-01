@@ -259,6 +259,7 @@ const panels = [
   ['yard', '院落'],
   ['niche', '龛前'],
   ['bed', '西圃'],
+  ['hall', '东塾'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -529,6 +530,7 @@ const laneLabel = computed(() => (game.profile?.lane?.bird?.today ? '巷里' : '
 const yardLabel = computed(() => (game.profile?.yard?.sweep?.today ? '院落' : '扫阶'))
 const nicheLabel = computed(() => (game.profile?.niche?.scent?.today ? '龛前' : '上香'))
 const bedLabel = computed(() => (game.profile?.bed?.soil?.today ? '西圃' : '培土'))
+const hallLabel = computed(() => (game.profile?.hall?.ink?.today ? '东塾' : '研墨'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -631,6 +633,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'yard' }" @click="toggle('yard')">{{ yardLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'niche' }" @click="toggle('niche')">{{ nicheLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'bed' }" @click="toggle('bed')">{{ bedLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'hall' }" @click="toggle('hall')">{{ hallLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -761,6 +764,7 @@ onBeforeUnmount(() => {
         <p>星落镇的院子里可以扫一下西南屋的石阶，在东北屋的绳子上晾一条现成的巾，到西街井台打一桶，或在东南屋的墙上贴一句现成的话。也可以读：好友今天贴过就看见那一张。扫帚、井水和纸都不进背包，巾也不进衣橱。系统开了「减少动态效果」时，灰、巾摆、水纹和纸都不动，痕迹还在。</p>
         <p>星落镇北面的石龛可以上一支现成的香，摇一下铃，供一份现成的果，或问一声安。可以自己问，也可以请已经在镇上的好友。香和果都不进背包。系统开了「减少动态效果」时，烟、铃摆、盏光和问安的躬都停住，香、铃、果和字还在。</p>
         <p>星落镇西边的圃可以培一下土，插一枝现成的芦、竹或柳，拂一下叶，或问一声圃。可以自己问，也可以请已经在镇上的好友。土和枝都不进背包，也不是露芽，更不是井水。系统开了「减少动态效果」时，土尘、枝摆、叶飘和问圃的侧身都停住，土、枝、叶和字还在。</p>
+        <p>星落镇东边的塾可以研一下墨，铺一张现成的素纸、竹纸或芦纸，拂一下书案，或问一声句。可以自己问，也可以请已经在镇上的好友。墨和纸都不进背包，也不是墙笺，更不是晾在绳上的巾。系统开了「减少动态效果」时，墨纹、纸摆、案尘和问句的点头都停住，墨、纸、案和字还在。</p>
         <p>下面一排还有任务、图鉴、道具、灵兽、公会、坐骑和遗迹门槛。图鉴里是旅迹、遇见过的异兽、契约过的灵兽，以及踏过的地方。聊天分当前、世界、队伍、公会，传闻和系统只看不发。点别的旅人「交谈」，会在当前频道叫他。</p>
       </section>
       </Transition>

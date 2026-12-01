@@ -131,6 +131,10 @@ function remain(endsAt: number) {
           <div class="card-top"><b>西圃</b><small>{{ game.profile?.bed?.soil?.today ? '土已培' : '可培土' }}</small></div>
           <p>培土、插枝、拂叶，或问一声圃。不加金币。</p>
         </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'hall'">
+          <div class="card-top"><b>东塾</b><small>{{ game.profile?.hall?.ink?.today ? '墨已研' : '可研墨' }}</small></div>
+          <p>研墨、铺纸、拂案，或问一声句。不加金币。</p>
+        </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>
           <p>记下衣色、绦带和坐骑预览。换上不改步子。</p>

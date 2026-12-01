@@ -112,6 +112,7 @@ const titles: Record<string, string> = {
   yard: '院落',
   niche: '龛前',
   bed: '西圃',
+  hall: '东塾',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -151,6 +152,7 @@ const kicker = computed(() => {
     yard: '星落镇扫一下阶、晾一条巾、打一桶水，或贴一句笺',
     niche: '星落镇上一次香、摇一下铃、供一份果，或问一声安',
     bed: '星落镇培一下土、插一枝、拂一下叶，或问一声圃',
+    hall: '星落镇研一下墨、铺一张纸、拂一下案，或问一声句',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -344,6 +346,12 @@ const plotPick = ref('still')
 const plotWithPick = ref('share')
 const plotName = ref('')
 const plotMode = ref<'alone' | 'with'>('alone')
+const hallTab = ref<'ink' | 'sheet' | 'desk' | 'say'>('ink')
+const sheetPick = ref('bare')
+const sayPick = ref('still')
+const sayWithPick = ref('share')
+const sayName = ref('')
+const sayMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -425,6 +433,17 @@ const leafLeft = computed(() => Math.max(0, Number(game.profile?.bed?.leaf?.unti
 const leafReadyNow = computed(() => leafLeft.value <= 0)
 const plotLeft = computed(() => Math.max(0, Number(game.profile?.bed?.plot?.until || 0) - clock.value))
 const plotReadyNow = computed(() => plotLeft.value <= 0)
+const hallSheets = computed(() => (game.profile?.hall?.sheet?.sheets ?? []) as { id: string; name: string; color?: string; text: string }[])
+const sayAloneLines = computed(() => (game.profile?.hall?.say?.alone ?? []) as { id: string; text: string }[])
+const sayWithLines = computed(() => (game.profile?.hall?.say?.with ?? []) as { id: string; text: string }[])
+const inkToday = computed(() => Boolean(game.profile?.hall?.ink?.today))
+const sheetToday = computed(() => Boolean(game.profile?.hall?.sheet?.today))
+const deskLeft = computed(() => Math.max(0, Number(game.profile?.hall?.desk?.until || 0) - clock.value))
+const deskReadyNow = computed(() => deskLeft.value <= 0)
+const sayLeft = computed(() => Math.max(0, Number(game.profile?.hall?.say?.until || 0) - clock.value))
+const sayReadyNow = computed(() => sayLeft.value <= 0)
+const inkRows = computed(() => (game.profile?.hall?.ink?.rows ?? []) as { name?: string }[])
+const sheetRows = computed(() => (game.profile?.hall?.sheet?.rows ?? []) as { name?: string; sheetName?: string }[])
 const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
 const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
@@ -543,6 +562,27 @@ function askPlot() {
     return
   }
   void game.act('/api/bed', { id: plotPick.value })
+}
+
+function walkHall(kind: 'ink' | 'sheet' | 'desk' | 'say') {
+  const spot = game.profile?.hall?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function laySheet() {
+  if (sheetToday.value) return
+  void game.act('/api/sheet', { id: sheetPick.value })
+}
+
+function askSay() {
+  if (!sayReadyNow.value) return
+  if (sayMode.value === 'with') {
+    if (!sayName.value.trim()) return
+    void game.act('/api/say', { id: sayWithPick.value, name: sayName.value.trim() })
+    return
+  }
+  void game.act('/api/say', { id: sayPick.value })
 }
 
 async function applyDye(id: string) {
@@ -1825,8 +1865,121 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'hall'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: hallTab === 'ink' }" @click="hallTab = 'ink'">研墨</button>
+          <button type="button" :class="{ on: hallTab === 'sheet' }" @click="hallTab = 'sheet'">铺纸</button>
+          <button type="button" :class="{ on: hallTab === 'desk' }" @click="hallTab = 'desk'">拂案</button>
+          <button type="button" :class="{ on: hallTab === 'say' }" @click="hallTab = 'say'">问句</button>
+        </div>
+        <template v-if="hallTab === 'ink'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 46 H70 V54 H18 Z" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <ellipse cx="44" cy="36" rx="16" ry="8" fill="#2a241c" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M58 20 C64 28 62 36 54 34" fill="none" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>研一下</h3>
+              <p class="lede">一天一次，人要站在星落镇东边的墨案上。墨不进背包，也不是香。</p>
+              <p class="lede">案上现在 {{ game.profile?.hall?.ink?.count || 0 }}/{{ game.profile?.hall?.ink?.cap || 6 }} 处。{{ inkToday ? '今天已经研过了。' : '今天还可以研一下。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkHall('ink')">走到墨案</button>
+            <button type="button" class="btn lantern" :disabled="inkToday || !onTownLane" @click="game.act('/api/ink')">研墨</button>
+          </div>
+          <p v-if="!inkRows.length" class="empty">墨案上这会儿还是干的。</p>
+          <div v-for="(row, index) in inkRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 研过</small></span>
+          </div>
+        </template>
+        <template v-else-if="hallTab === 'sheet'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M22 50 H66 V56 H22 Z" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M30 18 H52 V46 H30 Z" fill="#f4ead4" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M56 24 H70 V46 H56 Z" fill="#e6d7a8" stroke="#6b4423" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>铺一张</h3>
+              <p class="lede">只在星落镇东边的纸案。三张都是现成的，不能自己写。不进背包，也不是墙笺。</p>
+              <p class="lede">案上现在 {{ game.profile?.hall?.sheet?.count || 0 }}/{{ game.profile?.hall?.sheet?.cap || 6 }} 张。{{ sheetToday ? '今天已经铺过了。' : '今天还可以铺一张。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="sheet in hallSheets" :key="sheet.id" class="item" :class="{ on: sheetPick === sheet.id }">
+            <span><i class="swatch" :style="{ background: sheet.color || '#f4ead4' }" />{{ sheet.name }}<small> · {{ sheet.text }}</small></span>
+            <button type="button" class="btn light" @click="sheetPick = sheet.id">选这张</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkHall('sheet')">走到纸案</button>
+            <button type="button" class="btn lantern" :disabled="sheetToday || !onTownLane" @click="laySheet">铺上</button>
+          </div>
+          <p v-if="!sheetRows.length" class="empty">纸案上这会儿还是空的。</p>
+          <div v-for="(sheet, index) in sheetRows" :key="index" class="item">
+            <span>{{ sheet.name || '旅人' }}<small> · {{ sheet.sheetName || '纸' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="hallTab === 'desk'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 46 H72 V54 H16 Z" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M24 46 V28 H64 V46" fill="#cbb892" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M34 34 H54" stroke="#6b4423" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇东边的书案。不进背包，不扫阶，也不拂叶。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ deskReadyNow ? '案歇好了。' : '案还没歇，再等 ' + Math.ceil(deskLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkHall('desk')">走到书案</button>
+            <button type="button" class="btn lantern" :disabled="!deskReadyNow || !onTownLane" @click="game.act('/api/desk')">拂案</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 48 H70 V56 H18 Z" fill="#8a6244" stroke="#3a2412" stroke-width="1.5" />
+              <path d="M30 48 V22 H58 V48" fill="#efe2c4" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M36 30 H52" stroke="#2a241c" stroke-width="2" stroke-linecap="round" />
+              <path d="M36 36 H48" stroke="#2a241c" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇东边的句位。可以自己问这案，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进西圃。{{ sayReadyNow ? '可以问。' : '句还没问完，再等 ' + Math.ceil(sayLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: sayMode === 'alone' }" @click="sayMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: sayMode === 'with' }" @click="sayMode = 'with'">请好友</button>
+          </div>
+          <template v-if="sayMode === 'alone'">
+            <div v-for="line in sayAloneLines" :key="line.id" class="item" :class="{ on: sayPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="sayPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="sayName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in sayWithLines" :key="line.id" class="item" :class="{ on: sayWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="sayWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkHall('say')">走到句位</button>
+            <button type="button" class="btn lantern" :disabled="!sayReadyNow || !onTownLane || (sayMode === 'with' && !sayName.trim())" @click="askSay">问句</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。塾印是研过墨、铺过纸、拂过案，或问过句。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>

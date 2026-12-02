@@ -345,6 +345,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.brushStove(id)
 		case "/api/stove":
 			a.askStove(id, s("id"), s("name"))
+		case "/api/hay":
+			a.stackHay(id)
+		case "/api/mash":
+			a.setMash(id, s("id"))
+		case "/api/trough":
+			a.brushTrough(id)
+		case "/api/oat":
+			a.askCrib(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

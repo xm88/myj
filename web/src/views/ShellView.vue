@@ -261,6 +261,7 @@ const panels = [
   ['bed', '西圃'],
   ['hall', '东塾'],
   ['stove', '南灶'],
+  ['crib', '槽棚'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -533,6 +534,7 @@ const nicheLabel = computed(() => (game.profile?.niche?.scent?.today ? '龛前' 
 const bedLabel = computed(() => (game.profile?.bed?.soil?.today ? '西圃' : '培土'))
 const hallLabel = computed(() => (game.profile?.hall?.ink?.today ? '东塾' : '研墨'))
 const stoveLabel = computed(() => (game.profile?.stove?.wood?.today ? '南灶' : '添柴'))
+const cribLabel = computed(() => (game.profile?.crib?.hay?.today ? '槽棚' : '添料'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -637,6 +639,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'bed' }" @click="toggle('bed')">{{ bedLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'hall' }" @click="toggle('hall')">{{ hallLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'stove' }" @click="toggle('stove')">{{ stoveLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'crib' }" @click="toggle('crib')">{{ cribLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -769,6 +772,7 @@ onBeforeUnmount(() => {
         <p>星落镇西边的圃可以培一下土，插一枝现成的芦、竹或柳，拂一下叶，或问一声圃。可以自己问，也可以请已经在镇上的好友。土和枝都不进背包，也不是露芽，更不是井水。系统开了「减少动态效果」时，土尘、枝摆、叶飘和问圃的侧身都停住，土、枝、叶和字还在。</p>
         <p>星落镇东边的塾可以研一下墨，铺一张现成的素纸、竹纸或芦纸，拂一下书案，或问一声句。可以自己问，也可以请已经在镇上的好友。墨和纸都不进背包，也不是墙笺，更不是晾在绳上的巾。系统开了「减少动态效果」时，墨纹、纸摆、案尘和问句的点头都停住，墨、纸、案和字还在。</p>
         <p>星落镇南边的灶可以添一把柴，温一碗现成的清粥、粟粥或枣粥，拂一下灶台，或问一声灶。可以自己问，也可以请已经在镇上的好友。柴和粥都不进背包，也不是茶，更不涨料理熟练。系统开了「减少动态效果」时，火星、粥气、灶灰和问灶的俯身都停住，柴、粥、灶和字还在。</p>
+        <p>星落镇西边的槽棚可以添一把料，换一槽现成的干草、豆秸或麸料，拂一下槽台，或问一声槽。可以自己问，也可以请已经在镇上的好友。料不进背包，也不是粥，更不改坐骑预览。系统开了「减少动态效果」时，草屑、料的换位、槽灰和问槽的低头都停住，料、草、槽和字还在。</p>
         <p>下面一排还有任务、图鉴、道具、灵兽、公会、坐骑和遗迹门槛。图鉴里是旅迹、遇见过的异兽、契约过的灵兽，以及踏过的地方。聊天分当前、世界、队伍、公会，传闻和系统只看不发。点别的旅人「交谈」，会在当前频道叫他。</p>
       </section>
       </Transition>

@@ -263,6 +263,7 @@ const panels = [
   ['stove', '南灶'],
   ['crib', '槽棚'],
   ['mill', '磨坊'],
+  ['loom', '绣棚'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -537,6 +538,7 @@ const hallLabel = computed(() => (game.profile?.hall?.ink?.today ? '东塾' : '�
 const stoveLabel = computed(() => (game.profile?.stove?.wood?.today ? '南灶' : '添柴'))
 const cribLabel = computed(() => (game.profile?.crib?.hay?.today ? '槽棚' : '添料'))
 const millLabel = computed(() => (game.profile?.mill?.grind?.today ? '磨坊' : '推磨'))
+const loomLabel = computed(() => (game.profile?.loom?.needle?.today ? '绣棚' : '穿针'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -643,6 +645,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'stove' }" @click="toggle('stove')">{{ stoveLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'crib' }" @click="toggle('crib')">{{ cribLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'mill' }" @click="toggle('mill')">{{ millLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'loom' }" @click="toggle('loom')">{{ loomLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -777,6 +780,7 @@ onBeforeUnmount(() => {
         <p>星落镇南边的灶可以添一把柴，温一碗现成的清粥、粟粥或枣粥，拂一下灶台，或问一声灶。可以自己问，也可以请已经在镇上的好友。柴和粥都不进背包，也不是茶，更不涨料理熟练。系统开了「减少动态效果」时，火星、粥气、灶灰和问灶的俯身都停住，柴、粥、灶和字还在。</p>
         <p>星落镇西边的槽棚可以添一把料，换一槽现成的干草、豆秸或麸料，拂一下槽台，或问一声槽。可以自己问，也可以请已经在镇上的好友。料不进背包，也不是粥，更不改坐骑预览。系统开了「减少动态效果」时，草屑、料的换位、槽灰和问槽的低头都停住，料、草、槽和字还在。</p>
         <p>星落镇东北的磨坊可以推一圈磨，换一箩现成的荞箩、稷箩或黍箩，拂一下磨台，或问一声磨。可以自己问，也可以请已经在镇上的好友。粉和箩都不进背包，也不是粥，更不改坐骑预览。系统开了「减少动态效果」时，粉屑、箩的摆动、粉尘和问磨的靠身都停住，磨、箩、粉和字还在。</p>
+        <p>星落镇东南的绣棚可以穿一根针，换一纹现成的云纹、回纹或菱纹，拂一下绣架，或问一声绣。可以自己问，也可以请已经在镇上的好友。线和纹都不进背包，也不是巾，更不进衣橱。贴笺仍在东南屋西墙，问句仍在东南屋北面。系统开了「减少动态效果」时，线光、纹的移动、线屑和问绣的倾身都停住，针、纹、架和字还在。</p>
         <p>下面一排还有任务、图鉴、道具、灵兽、公会、坐骑和遗迹门槛。图鉴里是旅迹、遇见过的异兽、契约过的灵兽，以及踏过的地方。聊天分当前、世界、队伍、公会，传闻和系统只看不发。点别的旅人「交谈」，会在当前频道叫他。</p>
       </section>
       </Transition>

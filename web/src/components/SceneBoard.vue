@@ -220,6 +220,10 @@ const selfGrind = computed(() => String(game.snap?.self?.grind || ''))
 const selfSieve = computed(() => String(game.snap?.self?.sieve || ''))
 const selfQuern = computed(() => String(game.snap?.self?.quern || ''))
 const selfMill = computed(() => String(game.snap?.self?.mill || ''))
+const selfNeedle = computed(() => String(game.snap?.self?.needle || ''))
+const selfMotif = computed(() => String(game.snap?.self?.motif || ''))
+const selfFrame = computed(() => String(game.snap?.self?.frame || ''))
+const selfLoom = computed(() => String(game.snap?.self?.loom || ''))
 const townBirds = computed(() => {
   if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
   const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
@@ -249,8 +253,8 @@ function stepPorch() {
   game.go(pin.x, pin.y)
 }
 function townMarks(key: string) {
-  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string }[]
-  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string }[]
+  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string }[]
+  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string }[]
   return rows.map((row, index) => {
     const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
     return {
@@ -268,6 +272,7 @@ function townMarks(key: string) {
       bowlName: String(row.bowlName || ''),
       mashName: String(row.mashName || ''),
       sieveName: String(row.sieveName || ''),
+      motifName: String(row.motifName || ''),
     }
   })
 }
@@ -570,6 +575,49 @@ function stepMill(pin: { kind: string; near: boolean; x: number; y: number }) {
   }
   void game.act('/api/mill', { id: 'still' })
 }
+const loomNeedles = computed(() => townMarks('needles'))
+const loomMotifs = computed(() => townMarks('motifs'))
+const loomPins = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { kind: string; label: string; title: string; x: number; y: number; wx: number; wy: number; near: boolean }[]
+  const loom = game.profile?.loom
+  if (!loom) return []
+  const specs = [
+    { kind: 'needle', label: '针', title: '绣棚针架', spot: loom.needle?.spot },
+    { kind: 'motif', label: '纹', title: '绣棚纹案', spot: loom.motif?.spot },
+    { kind: 'frame', label: '架', title: '绣棚绣架', spot: loom.frame?.spot },
+    { kind: 'ask', label: '绣', title: '绣棚问位', spot: loom.ask?.spot },
+  ]
+  return specs.flatMap((spec) => {
+    const spot = spec.spot as { x?: number; y?: number; near?: number } | undefined
+    if (!spot) return []
+    const x = Number(spot.x) || 0
+    const y = Number(spot.y) || 0
+    const world = worldOf(mapId.value, x, y)
+    const dx = Number(self.value.x) - x
+    const dy = Number(self.value.y) - y
+    return [{ kind: spec.kind, label: spec.label, title: spec.title, x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(spot.near || 52) }]
+  })
+})
+const loomFrame = computed(() => loomPins.value.find((pin) => pin.kind === 'frame') || null)
+function stepLoom(pin: { kind: string; near: boolean; x: number; y: number }) {
+  if (!pin.near) {
+    game.go(pin.x, pin.y)
+    return
+  }
+  if (pin.kind === 'needle') {
+    void game.act('/api/needle')
+    return
+  }
+  if (pin.kind === 'motif') {
+    void game.act('/api/motif', { id: 'yun' })
+    return
+  }
+  if (pin.kind === 'frame') {
+    void game.act('/api/frame')
+    return
+  }
+  void game.act('/api/loom', { id: 'still' })
+}
 function bedPin(mark: { wx: number; wy: number }, index: number) {
   return {
     ...pinWorld(mark.wx, mark.wy),
@@ -739,7 +787,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const person of people.value) {
     const world = person.worldX != null ? { x: Number(person.worldX), y: Number(person.worldY) } : worldOf(mapId.value, person.x, person.y)
-    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', sweep: person.sweep || '', linen: person.linen || '', well: person.well || '', slip: person.slip || '', scent: person.scent || '', bell: person.bell || '', offer: person.offer || '', greet: person.greet || '', soil: person.soil || '', twig: person.twig || '', leaf: person.leaf || '', plot: person.plot || '', ink: person.ink || '', sheet: person.sheet || '', desk: person.desk || '', say: person.say || '', wood: person.wood || '', bowl: person.bowl || '', soot: person.soot || '', kin: person.kin || '', hay: person.hay || '', mash: person.mash || '', trough: person.trough || '', oat: person.oat || '', grind: person.grind || '', sieve: person.sieve || '', quern: person.quern || '', mill: person.mill || '', trail: person.trail || '', title: person.title || '' })
+    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', sweep: person.sweep || '', linen: person.linen || '', well: person.well || '', slip: person.slip || '', scent: person.scent || '', bell: person.bell || '', offer: person.offer || '', greet: person.greet || '', soil: person.soil || '', twig: person.twig || '', leaf: person.leaf || '', plot: person.plot || '', ink: person.ink || '', sheet: person.sheet || '', desk: person.desk || '', say: person.say || '', wood: person.wood || '', bowl: person.bowl || '', soot: person.soot || '', kin: person.kin || '', hay: person.hay || '', mash: person.mash || '', trough: person.trough || '', oat: person.oat || '', grind: person.grind || '', sieve: person.sieve || '', quern: person.quern || '', mill: person.mill || '', needle: person.needle || '', motif: person.motif || '', frame: person.frame || '', loom: person.loom || '', trail: person.trail || '', title: person.title || '' })
   }
   for (const stall of stalls.value) {
     const world = stall.worldX != null ? { x: Number(stall.worldX), y: Number(stall.worldY) } : worldOf(mapId.value, stall.x, stall.y)
@@ -747,7 +795,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const mark of afar.value) {
     const world = mark.worldX != null ? { x: Number(mark.worldX), y: Number(mark.worldY) } : worldOf(mark.mapId, mark.x, mark.y)
-    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', sweep: mark.sweep || '', linen: mark.linen || '', well: mark.well || '', slip: mark.slip || '', scent: mark.scent || '', bell: mark.bell || '', offer: mark.offer || '', greet: mark.greet || '', soil: mark.soil || '', twig: mark.twig || '', leaf: mark.leaf || '', plot: mark.plot || '', ink: mark.ink || '', sheet: mark.sheet || '', desk: mark.desk || '', say: mark.say || '', wood: mark.wood || '', bowl: mark.bowl || '', soot: mark.soot || '', kin: mark.kin || '', hay: mark.hay || '', mash: mark.mash || '', trough: mark.trough || '', oat: mark.oat || '', grind: mark.grind || '', sieve: mark.sieve || '', quern: mark.quern || '', mill: mark.mill || '', trail: mark.trail || '', title: mark.title || '' })
+    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', sweep: mark.sweep || '', linen: mark.linen || '', well: mark.well || '', slip: mark.slip || '', scent: mark.scent || '', bell: mark.bell || '', offer: mark.offer || '', greet: mark.greet || '', soil: mark.soil || '', twig: mark.twig || '', leaf: mark.leaf || '', plot: mark.plot || '', ink: mark.ink || '', sheet: mark.sheet || '', desk: mark.desk || '', say: mark.say || '', wood: mark.wood || '', bowl: mark.bowl || '', soot: mark.soot || '', kin: mark.kin || '', hay: mark.hay || '', mash: mark.mash || '', trough: mark.trough || '', oat: mark.oat || '', grind: mark.grind || '', sieve: mark.sieve || '', quern: mark.quern || '', mill: mark.mill || '', needle: mark.needle || '', motif: mark.motif || '', frame: mark.frame || '', loom: mark.loom || '', trail: mark.trail || '', title: mark.title || '' })
   }
   return list
 })
@@ -1087,6 +1135,22 @@ const floats = computed(() => {
     <button v-for="pin in millPins" :key="pin.kind" type="button" class="yard-mark mill-mark" :class="'mill-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepMill(pin)">
       <i v-if="pin.kind === 'quern'" class="mill-dust" aria-hidden="true" /><i v-if="pin.kind === 'quern'" class="mill-dust" aria-hidden="true" />{{ pin.label }}
     </button>
+    <div v-if="loomFrame" class="loom-slab" :style="pinWorld(loomFrame.wx, loomFrame.wy)" title="绣棚">
+      <svg viewBox="0 0 64 36" aria-hidden="true">
+        <rect x="14" y="6" width="36" height="24" rx="3" fill="#f4ead4" stroke="#8a6244" stroke-width="3" />
+        <path d="M20 14 H44 M20 20 H44 M20 26 H36" stroke="#9c2b1a" stroke-width="1.2" />
+        <path d="M18 6 V4 H46 V6" stroke="#6b4423" stroke-width="1.4" />
+      </svg>
+    </div>
+    <div v-for="(pin, index) in loomNeedles" :key="pin.key" class="loom-needle" :style="bedPin(pin, index)" :title="(pin.name || '旅人') + '穿过'">
+      <b /><i class="loom-gleam" /><i class="loom-gleam" />
+    </div>
+    <div v-for="(swatch, index) in loomMotifs" :key="swatch.key" class="loom-swatch" :style="bedPin(swatch, index)" :title="(swatch.name || '旅人') + '的' + (swatch.motifName || '纹')">
+      <b :style="{ background: swatch.color || '#d9e3ea' }" />
+    </div>
+    <button v-for="pin in loomPins" :key="pin.kind" type="button" class="yard-mark loom-mark" :class="'loom-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepLoom(pin)">
+      <i v-if="pin.kind === 'frame'" class="loom-lint" aria-hidden="true" /><i v-if="pin.kind === 'frame'" class="loom-lint" aria-hidden="true" />{{ pin.label }}
+    </button>
     <button v-for="pin in nichePins" :key="pin.kind" type="button" class="yard-mark niche-mark" :class="'niche-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepNiche(pin)">
       <svg v-if="pin.kind === 'bell'" class="niche-bell" viewBox="0 0 24 28" aria-hidden="true">
         <path d="M12 2 V6" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
@@ -1189,11 +1253,17 @@ const floats = computed(() => {
         <span v-if="selfQuern" class="emote-bubble">{{ selfQuern }}</span>
         <span v-if="selfMill" class="emote-bubble">{{ selfMill }}</span>
       </span>
+      <span v-if="selfNeedle || selfMotif || selfFrame || selfLoom" class="loom-marks">
+        <span v-if="selfNeedle" class="emote-bubble">{{ selfNeedle }}</span>
+        <span v-if="selfMotif" class="emote-bubble">{{ selfMotif }}</span>
+        <span v-if="selfFrame" class="emote-bubble">{{ selfFrame }}</span>
+        <span v-if="selfLoom" class="emote-bubble">{{ selfLoom }}</span>
+      </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
-      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾' }">
+      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣' }">
         <MountGlyph v-if="mountId" :id="mountId" />
         <ActorFigure :look="selfLook" :facing="facing" :step="walking" />
       </span>
@@ -1278,13 +1348,19 @@ const floats = computed(() => {
         <span v-if="spot.quern" class="emote-bubble">{{ spot.quern }}</span>
         <span v-if="spot.mill" class="emote-bubble">{{ spot.mill }}</span>
       </span>
+      <span v-if="spot.needle || spot.motif || spot.frame || spot.loom" class="loom-marks">
+        <span v-if="spot.needle" class="emote-bubble">{{ spot.needle }}</span>
+        <span v-if="spot.motif" class="emote-bubble">{{ spot.motif }}</span>
+        <span v-if="spot.frame" class="emote-bubble">{{ spot.frame }}</span>
+        <span v-if="spot.loom" class="emote-bubble">{{ spot.loom }}</span>
+      </span>
       <span v-if="spot.wood || spot.bowl || spot.soot || spot.kin" class="stove-marks">
         <span v-if="spot.wood" class="emote-bubble">{{ spot.wood }}</span>
         <span v-if="spot.bowl" class="emote-bubble">{{ spot.bowl }}</span>
         <span v-if="spot.soot" class="emote-bubble">{{ spot.soot }}</span>
         <span v-if="spot.kin" class="emote-bubble">{{ spot.kin }}</span>
       </span>
-      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾' }">
+      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣' }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />
       </span>

@@ -14,7 +14,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.3.7" || str(cfg["version"]) != "0.3.7" {
+	if str(health["version"]) != "0.3.8" || str(cfg["version"]) != "0.3.8" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)
@@ -22,11 +22,11 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	if len(seals) != len(sealCatalog) {
 		t.Fatalf("seals %d", len(seals))
 	}
-	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "lamp", "pin", "look", "friend"}
+	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "lamp", "pin", "look", "friend"}
 	names := map[string]string{
 		"dew": "露印", "visit": "登门印", "shore": "岸边印", "path": "路印", "wave": "招呼印", "idle": "闲印",
 		"tea": "茶印", "lane": "巷印", "yard": "院印", "niche": "龛印", "bed": "圃印", "hall": "塾印",
-		"stove": "灶印", "crib": "槽印", "mill": "磨印", "lamp": "灯印", "pin": "书印", "look": "橱印", "friend": "友印",
+		"stove": "灶印", "crib": "槽印", "mill": "磨印", "loom": "绣印", "lamp": "灯印", "pin": "书印", "look": "橱印", "friend": "友印",
 	}
 	needs := map[string]string{
 		"dew":    "在翠叶森林采过露芽",
@@ -44,6 +44,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 		"stove":  "在星落镇添过柴、温过粥、拂过灶，或问过灶",
 		"crib":   "在星落镇添过料、换过料、拂过槽，或问过槽",
 		"mill":   "在星落镇推过磨、换过箩、拂过磨，或问过磨",
+		"loom":   "在星落镇穿过针、换过样、拂过架，或问过绣",
 		"lamp":   "在月光湖放过一盏河灯",
 		"pin":    "在世界地图上夹过一面书签",
 		"look":   "在衣橱记下过一套样子",
@@ -52,7 +53,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	bands := map[string]string{
 		"dew": "门口", "visit": "门口", "shore": "门口", "path": "门口", "wave": "门口", "idle": "门口",
 		"tea": "镇上", "lane": "镇上", "yard": "镇上", "niche": "镇上", "bed": "镇上", "hall": "镇上",
-		"stove": "镇上", "crib": "镇上", "mill": "镇上", "lamp": "路上", "pin": "路上", "look": "衣橱", "friend": "好友",
+		"stove": "镇上", "crib": "镇上", "mill": "镇上", "loom": "镇上", "lamp": "路上", "pin": "路上", "look": "衣橱", "friend": "好友",
 	}
 	if len(seals) != len(want) {
 		t.Fatalf("seal order %d", len(seals))

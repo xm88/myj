@@ -118,6 +118,7 @@ const titles: Record<string, string> = {
   stove: '南灶',
   crib: '槽棚',
   mill: '磨坊',
+  loom: '绣棚',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -183,6 +184,7 @@ const kicker = computed(() => {
     stove: '星落镇添一把柴、温一碗粥、拂一下灶，或问一声灶',
     crib: '星落镇添一把料、换一槽料、拂一下槽，或问一声槽',
     mill: '星落镇推一圈磨、换一箩、拂一下磨，或问一声磨',
+    loom: '星落镇穿一根针、换一纹样、拂一下架，或问一声绣',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -400,6 +402,12 @@ const millPick = ref('still')
 const millWithPick = ref('share')
 const millName = ref('')
 const millMode = ref<'alone' | 'with'>('alone')
+const loomTab = ref<'needle' | 'motif' | 'frame' | 'ask'>('needle')
+const motifPick = ref('yun')
+const loomPick = ref('still')
+const loomWithPick = ref('share')
+const loomName = ref('')
+const loomMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -525,6 +533,17 @@ const millLeft = computed(() => Math.max(0, Number(game.profile?.mill?.ask?.unti
 const millReadyNow = computed(() => millLeft.value <= 0)
 const grindRows = computed(() => (game.profile?.mill?.grind?.rows ?? []) as { name?: string }[])
 const sieveRows = computed(() => (game.profile?.mill?.sieve?.rows ?? []) as { name?: string; sieveName?: string }[])
+const loomMotifs = computed(() => (game.profile?.loom?.motif?.motifs ?? []) as { id: string; name: string; color?: string; text: string }[])
+const loomAloneLines = computed(() => (game.profile?.loom?.ask?.alone ?? []) as { id: string; text: string }[])
+const loomWithLines = computed(() => (game.profile?.loom?.ask?.with ?? []) as { id: string; text: string }[])
+const needleToday = computed(() => Boolean(game.profile?.loom?.needle?.today))
+const motifToday = computed(() => Boolean(game.profile?.loom?.motif?.today))
+const frameLeft = computed(() => Math.max(0, Number(game.profile?.loom?.frame?.until || 0) - clock.value))
+const frameReadyNow = computed(() => frameLeft.value <= 0)
+const loomLeft = computed(() => Math.max(0, Number(game.profile?.loom?.ask?.until || 0) - clock.value))
+const loomReadyNow = computed(() => loomLeft.value <= 0)
+const needleRows = computed(() => (game.profile?.loom?.needle?.rows ?? []) as { name?: string }[])
+const motifRows = computed(() => (game.profile?.loom?.motif?.rows ?? []) as { name?: string; motifName?: string }[])
 const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
 const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
@@ -717,6 +736,27 @@ function askMill() {
     return
   }
   void game.act('/api/mill', { id: millPick.value })
+}
+
+function walkLoom(kind: 'needle' | 'motif' | 'frame' | 'ask') {
+  const spot = game.profile?.loom?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setMotif() {
+  if (motifToday.value) return
+  void game.act('/api/motif', { id: motifPick.value })
+}
+
+function askLoom() {
+  if (!loomReadyNow.value) return
+  if (loomMode.value === 'with') {
+    if (!loomName.value.trim()) return
+    void game.act('/api/loom', { id: loomWithPick.value, name: loomName.value.trim() })
+    return
+  }
+  void game.act('/api/loom', { id: loomPick.value })
 }
 
 function askStove() {
@@ -2458,6 +2498,118 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkMill('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!millReadyNow || !onTownLane || (millMode === 'with' && !millName.trim())" @click="askMill">问磨</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'loom'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: loomTab === 'needle' }" @click="loomTab = 'needle'">穿针</button>
+          <button type="button" :class="{ on: loomTab === 'motif' }" @click="loomTab = 'motif'">换样</button>
+          <button type="button" :class="{ on: loomTab === 'frame' }" @click="loomTab = 'frame'">拂架</button>
+          <button type="button" :class="{ on: loomTab === 'ask' }" @click="loomTab = 'ask'">问绣</button>
+        </div>
+        <template v-if="loomTab === 'needle'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M22 46 L58 14" stroke="#cbb892" stroke-width="2" stroke-linecap="round" />
+              <path d="M58 14 L66 18" stroke="#6b4423" stroke-width="2.4" stroke-linecap="round" />
+              <circle cx="20" cy="48" r="3" fill="#c4513a" />
+              <path d="M20 48 C12 40 16 30 28 32" fill="none" stroke="#9c2b1a" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>穿一根</h3>
+              <p class="lede">一天一次，人要站在星落镇东南的针架上。线不进背包，也不涨采集熟练。</p>
+              <p class="lede">架上现在 {{ game.profile?.loom?.needle?.count || 0 }}/{{ game.profile?.loom?.needle?.cap || 6 }} 处。{{ needleToday ? '今天已经穿过了。' : '今天还可以穿一根。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkLoom('needle')">走到针架</button>
+            <button type="button" class="btn lantern" :disabled="needleToday || !onTownLane" @click="game.act('/api/needle')">穿针</button>
+          </div>
+          <p v-if="!needleRows.length" class="empty">针架上这会儿还是空的。</p>
+          <div v-for="(row, index) in needleRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 穿过</small></span>
+          </div>
+        </template>
+        <template v-else-if="loomTab === 'motif'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 16 H70 V50 H18 Z" fill="#f4ead4" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M26 28 H40 L33 40 Z M48 24 H62 V40 H48 Z" fill="none" stroke="#c4513a" stroke-width="1.6" />
+            </svg>
+            <div>
+              <h3>换一纹</h3>
+              <p class="lede">只在星落镇东南的纹案。三纹都是现成的，不能自己写。不进背包，也不是巾，不进衣橱。</p>
+              <p class="lede">案上现在 {{ game.profile?.loom?.motif?.count || 0 }}/{{ game.profile?.loom?.motif?.cap || 6 }} 纹。{{ motifToday ? '今天已经换过了。' : '今天还可以换一纹。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="motif in loomMotifs" :key="motif.id" class="item" :class="{ on: motifPick === motif.id }">
+            <span><i class="swatch" :style="{ background: motif.color || '#d9e3ea' }" />{{ motif.name }}<small> · {{ motif.text }}</small></span>
+            <button type="button" class="btn light" @click="motifPick = motif.id">选这纹</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkLoom('motif')">走到纹案</button>
+            <button type="button" class="btn lantern" :disabled="motifToday || !onTownLane" @click="setMotif">换上</button>
+          </div>
+          <p v-if="!motifRows.length" class="empty">纹案上这会儿还是空的。</p>
+          <div v-for="(motif, index) in motifRows" :key="index" class="item">
+            <span>{{ motif.name || '旅人' }}<small> · {{ motif.motifName || '纹' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="loomTab === 'frame'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <rect x="22" y="12" width="44" height="36" rx="4" fill="none" stroke="#8a6244" stroke-width="4" />
+              <path d="M30 24 H58 M30 32 H58 M30 40 H50" stroke="#9c2b1a" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇东南的绣架。不进背包，不拂灶，也不拂磨。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ frameReadyNow ? '架歇好了。' : '架还没歇，再等 ' + Math.ceil(frameLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkLoom('frame')">走到绣架</button>
+            <button type="button" class="btn lantern" :disabled="!frameReadyNow || !onTownLane" @click="game.act('/api/frame')">拂架</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <rect x="30" y="28" width="28" height="20" rx="2" fill="#f4ead4" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="28" cy="20" r="6" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="60" cy="20" r="6" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M28 26 V34 M60 26 V34" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇东南的问位。可以自己问这架，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进磨坊。{{ loomReadyNow ? '可以问。' : '架还没问完，再等 ' + Math.ceil(loomLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: loomMode === 'alone' }" @click="loomMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: loomMode === 'with' }" @click="loomMode = 'with'">请好友</button>
+          </div>
+          <template v-if="loomMode === 'alone'">
+            <div v-for="line in loomAloneLines" :key="line.id" class="item" :class="{ on: loomPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="loomPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="loomName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in loomWithLines" :key="line.id" class="item" :class="{ on: loomWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="loomWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkLoom('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!loomReadyNow || !onTownLane || (loomMode === 'with' && !loomName.trim())" @click="askLoom">问绣</button>
           </div>
         </template>
       </template>

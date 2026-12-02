@@ -3678,6 +3678,86 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @keyframes loom-lint { 50% { transform: translateY(-5px); opacity: 0.3; } }
 .ride.loom-tilt { animation: loom-tilt 800ms ease-in-out 1; transform-origin: 50% 100%; }
 @keyframes loom-tilt { 40% { transform: rotate(-6deg); } }
+.kiln-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 252px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.kiln-marks .emote-bubble { position: static; transform: none; }
+.kiln-slab {
+  position: absolute;
+  z-index: 2;
+  width: 64px;
+  height: 36px;
+  margin: -40px 0 0 -32px;
+  pointer-events: none;
+}
+.kiln-slab svg { display: block; width: 64px; height: 36px; }
+.kiln-mark { overflow: visible; }
+.kiln-lump {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 12px;
+  pointer-events: none;
+}
+.kiln-lump b {
+  display: block;
+  width: 14px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #c4a882;
+  border: 1px solid #6b4423;
+}
+.kiln-swell {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e6d3b0;
+  animation: kiln-swell 1.6s ease-in-out infinite;
+}
+.kiln-swell:last-child { left: 10px; animation-delay: 0.4s; }
+@keyframes kiln-swell { 50% { transform: translateY(-3px); opacity: 0.4; } }
+.kiln-glaze {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 12px;
+  pointer-events: none;
+}
+.kiln-glaze b {
+  display: block;
+  width: 14px;
+  height: 8px;
+  border-radius: 0 0 8px 8px;
+  border: 1px solid #6b4423;
+  animation: kiln-shift 2.4s ease-in-out infinite;
+}
+@keyframes kiln-shift { 50% { transform: translateX(2px); } }
+.kiln-chip {
+  position: absolute;
+  left: 4px;
+  top: -6px;
+  width: 4px;
+  height: 3px;
+  border-radius: 50%;
+  background: #c4a882;
+  animation: kiln-chip 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.kiln-chip:last-child { left: 16px; animation-delay: 0.4s; }
+@keyframes kiln-chip { 50% { transform: translateY(-5px); opacity: 0.3; } }
+.ride.kiln-brace { animation: kiln-brace 800ms ease-in-out 1; transform-origin: 50% 100%; }
+@keyframes kiln-brace { 40% { transform: rotate(5deg); } }
 @media (prefers-reduced-motion: reduce) {
   .season-veil i { display: none !important; }
   .lake-lamp i { animation: none !important; transform: none !important; }
@@ -3717,4 +3797,9 @@ button.item { width: 100%; text-align: left; color: inherit; }
   .loom-lint { display: none !important; }
   .ride.loom-tilt { animation: none !important; transform: none !important; }
   .loom-slab, .loom-needle, .loom-swatch, .loom-mark, .loom-marks { visibility: visible; opacity: 1; }
+  .kiln-swell { display: none !important; }
+  .kiln-glaze b { animation: none !important; transform: none !important; }
+  .kiln-chip { display: none !important; }
+  .ride.kiln-brace { animation: none !important; transform: none !important; }
+  .kiln-slab, .kiln-lump, .kiln-glaze, .kiln-mark, .kiln-marks { visibility: visible; opacity: 1; }
 }

@@ -16,7 +16,7 @@ func TestHallLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.3.5" || str(cfg["version"]) != "0.3.5" || len(objects(cfg["veils"])) != len(veilCatalog) {
+	if str(health["version"]) != "0.3.6" || str(cfg["version"]) != "0.3.6" || len(objects(cfg["veils"])) != len(veilCatalog) {
 		t.Fatalf("version health=%v config=%v veils=%v", health["version"], cfg["version"], cfg["veils"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)

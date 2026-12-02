@@ -353,6 +353,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.brushTrough(id)
 		case "/api/oat":
 			a.askCrib(id, s("id"), s("name"))
+		case "/api/grind":
+			a.turnGrind(id)
+		case "/api/sieve":
+			a.setSieve(id, s("id"))
+		case "/api/quern":
+			a.brushQuern(id)
+		case "/api/mill":
+			a.askMill(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

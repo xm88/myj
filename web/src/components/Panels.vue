@@ -115,6 +115,7 @@ const titles: Record<string, string> = {
   hall: '东塾',
   stove: '南灶',
   crib: '槽棚',
+  mill: '磨坊',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -157,6 +158,7 @@ const kicker = computed(() => {
     hall: '星落镇研一下墨、铺一张纸、拂一下案，或问一声句',
     stove: '星落镇添一把柴、温一碗粥、拂一下灶，或问一声灶',
     crib: '星落镇添一把料、换一槽料、拂一下槽，或问一声槽',
+    mill: '星落镇推一圈磨、换一箩、拂一下磨，或问一声磨',
     merit: '印只挂在板上。不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -368,6 +370,12 @@ const oatPick = ref('still')
 const oatWithPick = ref('share')
 const oatName = ref('')
 const oatMode = ref<'alone' | 'with'>('alone')
+const millTab = ref<'grind' | 'sieve' | 'quern' | 'ask'>('grind')
+const sievePick = ref('qiao')
+const millPick = ref('still')
+const millWithPick = ref('share')
+const millName = ref('')
+const millMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -482,6 +490,17 @@ const oatLeft = computed(() => Math.max(0, Number(game.profile?.crib?.oat?.until
 const oatReadyNow = computed(() => oatLeft.value <= 0)
 const hayRows = computed(() => (game.profile?.crib?.hay?.rows ?? []) as { name?: string }[])
 const mashRows = computed(() => (game.profile?.crib?.mash?.rows ?? []) as { name?: string; mashName?: string }[])
+const millSieves = computed(() => (game.profile?.mill?.sieve?.sieves ?? []) as { id: string; name: string; color?: string; text: string }[])
+const millAloneLines = computed(() => (game.profile?.mill?.ask?.alone ?? []) as { id: string; text: string }[])
+const millWithLines = computed(() => (game.profile?.mill?.ask?.with ?? []) as { id: string; text: string }[])
+const grindToday = computed(() => Boolean(game.profile?.mill?.grind?.today))
+const sieveToday = computed(() => Boolean(game.profile?.mill?.sieve?.today))
+const quernLeft = computed(() => Math.max(0, Number(game.profile?.mill?.quern?.until || 0) - clock.value))
+const quernReadyNow = computed(() => quernLeft.value <= 0)
+const millLeft = computed(() => Math.max(0, Number(game.profile?.mill?.ask?.until || 0) - clock.value))
+const millReadyNow = computed(() => millLeft.value <= 0)
+const grindRows = computed(() => (game.profile?.mill?.grind?.rows ?? []) as { name?: string }[])
+const sieveRows = computed(() => (game.profile?.mill?.sieve?.rows ?? []) as { name?: string; sieveName?: string }[])
 const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
 const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
@@ -653,6 +672,27 @@ function askCrib() {
     return
   }
   void game.act('/api/oat', { id: oatPick.value })
+}
+
+function walkMill(kind: 'grind' | 'sieve' | 'quern' | 'ask') {
+  const spot = game.profile?.mill?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setSieve() {
+  if (sieveToday.value) return
+  void game.act('/api/sieve', { id: sievePick.value })
+}
+
+function askMill() {
+  if (!millReadyNow.value) return
+  if (millMode.value === 'with') {
+    if (!millName.value.trim()) return
+    void game.act('/api/mill', { id: millWithPick.value, name: millName.value.trim() })
+    return
+  }
+  void game.act('/api/mill', { id: millPick.value })
 }
 
 function askStove() {
@@ -2284,8 +2324,122 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'mill'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: millTab === 'grind' }" @click="millTab = 'grind'">推磨</button>
+          <button type="button" :class="{ on: millTab === 'sieve' }" @click="millTab = 'sieve'">换箩</button>
+          <button type="button" :class="{ on: millTab === 'quern' }" @click="millTab = 'quern'">拂磨</button>
+          <button type="button" :class="{ on: millTab === 'ask' }" @click="millTab = 'ask'">问磨</button>
+        </div>
+        <template v-if="millTab === 'grind'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="40" rx="26" ry="10" fill="#8a7a68" stroke="#3a2412" stroke-width="1.5" />
+              <ellipse cx="44" cy="34" rx="22" ry="8" fill="#cbb892" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M44 26 V14" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M44 16 H62" stroke="#8a6244" stroke-width="3" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>推一圈</h3>
+              <p class="lede">一天一次，人要站在星落镇东北的磨盘上。粉不进背包，也不涨采集熟练。</p>
+              <p class="lede">磨上现在 {{ game.profile?.mill?.grind?.count || 0 }}/{{ game.profile?.mill?.grind?.cap || 6 }} 处。{{ grindToday ? '今天已经推过了。' : '今天还可以推一圈。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkMill('grind')">走到磨盘</button>
+            <button type="button" class="btn lantern" :disabled="grindToday || !onTownLane" @click="game.act('/api/grind')">推磨</button>
+          </div>
+          <p v-if="!grindRows.length" class="empty">磨盘上这会儿还是空的。</p>
+          <div v-for="(row, index) in grindRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 推过</small></span>
+          </div>
+        </template>
+        <template v-else-if="millTab === 'sieve'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 28 H70 L62 48 H26 Z" fill="#e6d7a8" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M22 34 H66 M26 40 H62 M30 46 H58" stroke="#c6a15a" stroke-width="1.2" />
+              <path d="M44 18 V28" stroke="#8a6244" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>换一箩</h3>
+              <p class="lede">只在星落镇东北的箩案。三箩都是现成的，不能自己写。不进背包，也不是粥，不涨料理熟练。</p>
+              <p class="lede">案上现在 {{ game.profile?.mill?.sieve?.count || 0 }}/{{ game.profile?.mill?.sieve?.cap || 6 }} 箩。{{ sieveToday ? '今天已经换过了。' : '今天还可以换一箩。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="sieve in millSieves" :key="sieve.id" class="item" :class="{ on: sievePick === sieve.id }">
+            <span><i class="swatch" :style="{ background: sieve.color || '#c6a15a' }" />{{ sieve.name }}<small> · {{ sieve.text }}</small></span>
+            <button type="button" class="btn light" @click="sievePick = sieve.id">选这箩</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkMill('sieve')">走到箩案</button>
+            <button type="button" class="btn lantern" :disabled="sieveToday || !onTownLane" @click="setSieve">换上</button>
+          </div>
+          <p v-if="!sieveRows.length" class="empty">箩案上这会儿还是空的。</p>
+          <div v-for="(sieve, index) in sieveRows" :key="index" class="item">
+            <span>{{ sieve.name || '旅人' }}<small> · {{ sieve.sieveName || '箩' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="millTab === 'quern'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="40" cy="40" rx="22" ry="9" fill="#cbb892" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M58 18 L70 46" stroke="#8a6244" stroke-width="3" stroke-linecap="round" />
+              <path d="M64 42 H74" stroke="#efe2c4" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇东北的磨台。不进背包，不拂槽，也不拂灶。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ quernReadyNow ? '磨歇好了。' : '磨还没歇，再等 ' + Math.ceil(quernLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkMill('quern')">走到磨台</button>
+            <button type="button" class="btn lantern" :disabled="!quernReadyNow || !onTownLane" @click="game.act('/api/quern')">拂磨</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="46" rx="24" ry="8" fill="#8a7a68" stroke="#3a2412" stroke-width="1.5" />
+              <circle cx="32" cy="24" r="7" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="56" cy="24" r="7" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M32 32 V40 M56 32 V40" stroke="#6b4423" stroke-width="1.5" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇东北的问位。可以自己问这磨，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进槽棚。{{ millReadyNow ? '可以问。' : '磨还没问完，再等 ' + Math.ceil(millLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: millMode === 'alone' }" @click="millMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: millMode === 'with' }" @click="millMode = 'with'">请好友</button>
+          </div>
+          <template v-if="millMode === 'alone'">
+            <div v-for="line in millAloneLines" :key="line.id" class="item" :class="{ on: millPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="millPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="millName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in millWithLines" :key="line.id" class="item" :class="{ on: millWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="millWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkMill('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!millReadyNow || !onTownLane || (millMode === 'with' && !millName.trim())" @click="askMill">问磨</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。塾印是研过墨、铺过纸、拂过案，或问过句。灶印是添过柴、温过粥、拂过灶，或问过灶。槽印是添过料、换过料、拂过槽，或问过槽。不挂到名字上，不加攻击、防御、生命和速度。</p>
+        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。塾印是研过墨、铺过纸、拂过案，或问过句。灶印是添过柴、温过粥、拂过灶，或问过灶。槽印是添过料、换过料、拂过槽，或问过槽。磨印是推过磨、换过箩、拂过磨，或问过磨。不挂到名字上，不加攻击、防御、生命和速度。</p>
         <div class="seal-grid">
           <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
             <i>{{ String(seal.name || '').slice(0, 1) }}</i>

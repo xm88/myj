@@ -119,6 +119,7 @@ const titles: Record<string, string> = {
   crib: '槽棚',
   mill: '磨坊',
   loom: '绣棚',
+  kiln: '窑棚',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -185,6 +186,7 @@ const kicker = computed(() => {
     crib: '星落镇添一把料、换一槽料、拂一下槽，或问一声槽',
     mill: '星落镇推一圈磨、换一箩、拂一下磨，或问一声磨',
     loom: '星落镇穿一根针、换一纹样、拂一下架，或问一声绣',
+    kiln: '星落镇揉一下坯、换一层釉、拂一下轮，或问一声窑',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -408,6 +410,12 @@ const loomPick = ref('still')
 const loomWithPick = ref('share')
 const loomName = ref('')
 const loomMode = ref<'alone' | 'with'>('alone')
+const kilnTab = ref<'blank' | 'glaze' | 'wheel' | 'ask'>('blank')
+const glazePick = ref('qing')
+const kilnPick = ref('still')
+const kilnWithPick = ref('share')
+const kilnName = ref('')
+const kilnMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -544,6 +552,17 @@ const loomLeft = computed(() => Math.max(0, Number(game.profile?.loom?.ask?.unti
 const loomReadyNow = computed(() => loomLeft.value <= 0)
 const needleRows = computed(() => (game.profile?.loom?.needle?.rows ?? []) as { name?: string }[])
 const motifRows = computed(() => (game.profile?.loom?.motif?.rows ?? []) as { name?: string; motifName?: string }[])
+const kilnGlazes = computed(() => (game.profile?.kiln?.glaze?.glazes ?? []) as { id: string; name: string; color?: string; text: string }[])
+const kilnAloneLines = computed(() => (game.profile?.kiln?.ask?.alone ?? []) as { id: string; text: string }[])
+const kilnWithLines = computed(() => (game.profile?.kiln?.ask?.with ?? []) as { id: string; text: string }[])
+const blankToday = computed(() => Boolean(game.profile?.kiln?.blank?.today))
+const glazeToday = computed(() => Boolean(game.profile?.kiln?.glaze?.today))
+const wheelLeft = computed(() => Math.max(0, Number(game.profile?.kiln?.wheel?.until || 0) - clock.value))
+const wheelReadyNow = computed(() => wheelLeft.value <= 0)
+const kilnLeft = computed(() => Math.max(0, Number(game.profile?.kiln?.ask?.until || 0) - clock.value))
+const kilnReadyNow = computed(() => kilnLeft.value <= 0)
+const blankRows = computed(() => (game.profile?.kiln?.blank?.rows ?? []) as { name?: string }[])
+const glazeRows = computed(() => (game.profile?.kiln?.glaze?.rows ?? []) as { name?: string; glazeName?: string }[])
 const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
 const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
@@ -757,6 +776,27 @@ function askLoom() {
     return
   }
   void game.act('/api/loom', { id: loomPick.value })
+}
+
+function walkKiln(kind: 'blank' | 'glaze' | 'wheel' | 'ask') {
+  const spot = game.profile?.kiln?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setGlaze() {
+  if (glazeToday.value) return
+  void game.act('/api/glaze', { id: glazePick.value })
+}
+
+function askKiln() {
+  if (!kilnReadyNow.value) return
+  if (kilnMode.value === 'with') {
+    if (!kilnName.value.trim()) return
+    void game.act('/api/kiln', { id: kilnWithPick.value, name: kilnName.value.trim() })
+    return
+  }
+  void game.act('/api/kiln', { id: kilnPick.value })
 }
 
 function askStove() {
@@ -2610,6 +2650,117 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkLoom('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!loomReadyNow || !onTownLane || (loomMode === 'with' && !loomName.trim())" @click="askLoom">问绣</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'kiln'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: kilnTab === 'blank' }" @click="kilnTab = 'blank'">揉坯</button>
+          <button type="button" :class="{ on: kilnTab === 'glaze' }" @click="kilnTab = 'glaze'">换釉</button>
+          <button type="button" :class="{ on: kilnTab === 'wheel' }" @click="kilnTab = 'wheel'">拂轮</button>
+          <button type="button" :class="{ on: kilnTab === 'ask' }" @click="kilnTab = 'ask'">问窑</button>
+        </div>
+        <template v-if="kilnTab === 'blank'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="40" rx="22" ry="10" fill="#c4a882" stroke="#6b4423" stroke-width="2" />
+              <ellipse cx="44" cy="36" rx="16" ry="7" fill="#e6d3b0" stroke="#8a6244" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>揉一下</h3>
+              <p class="lede">一天一次，人要站在星落镇西南的坯架上。坯不进背包，也不涨采集熟练。也不是土，也不是柴。</p>
+              <p class="lede">棚里现在 {{ game.profile?.kiln?.blank?.count || 0 }}/{{ game.profile?.kiln?.blank?.cap || 6 }} 处。{{ blankToday ? '今天已经揉过了。' : '今天还可以揉一下。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKiln('blank')">走到坯架</button>
+            <button type="button" class="btn lantern" :disabled="blankToday || !onTownLane" @click="game.act('/api/blank')">揉坯</button>
+          </div>
+          <p v-if="!blankRows.length" class="empty">坯架上这会儿还是空的。</p>
+          <div v-for="(row, index) in blankRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 揉过</small></span>
+          </div>
+        </template>
+        <template v-else-if="kilnTab === 'glaze'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M28 22 H60 L54 46 H34 Z" fill="#8fafa0" stroke="#6b4423" stroke-width="2" />
+              <path d="M24 22 H64" stroke="#8a6244" stroke-width="3" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>换一层</h3>
+              <p class="lede">只在星落镇西南的釉案。三釉都是现成的，不能自己写。不进背包，也不是巾，不进衣橱。</p>
+              <p class="lede">案上现在 {{ game.profile?.kiln?.glaze?.count || 0 }}/{{ game.profile?.kiln?.glaze?.cap || 6 }} 层。{{ glazeToday ? '今天已经换过了。' : '今天还可以换一层。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="glaze in kilnGlazes" :key="glaze.id" class="item" :class="{ on: glazePick === glaze.id }">
+            <span><i class="swatch" :style="{ background: glaze.color || '#8fafa0' }" />{{ glaze.name }}<small> · {{ glaze.text }}</small></span>
+            <button type="button" class="btn light" @click="glazePick = glaze.id">选这釉</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKiln('glaze')">走到釉案</button>
+            <button type="button" class="btn lantern" :disabled="glazeToday || !onTownLane" @click="setGlaze">换上</button>
+          </div>
+          <p v-if="!glazeRows.length" class="empty">釉案上这会儿还是空的。</p>
+          <div v-for="(glaze, index) in glazeRows" :key="index" class="item">
+            <span>{{ glaze.name || '旅人' }}<small> · {{ glaze.glazeName || '釉' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="kilnTab === 'wheel'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="40" rx="26" ry="8" fill="#8a7a68" stroke="#3a2412" stroke-width="2" />
+              <ellipse cx="44" cy="36" rx="16" ry="5" fill="#cbb892" stroke="#6b4423" stroke-width="1.5" />
+              <path d="M44 31 V18" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇西南的轮台。不进背包，不拂灶，也不拂架。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ wheelReadyNow ? '轮歇好了。' : '轮还没歇，再等 ' + Math.ceil(wheelLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKiln('wheel')">走到轮台</button>
+            <button type="button" class="btn lantern" :disabled="!wheelReadyNow || !onTownLane" @click="game.act('/api/wheel')">拂轮</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M24 48 H64" stroke="#6b4423" stroke-width="2" />
+              <path d="M30 48 V36 C30 24 58 24 58 36 V48" fill="#8a6244" stroke="#3a2412" stroke-width="1.6" />
+              <circle cx="28" cy="20" r="6" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="60" cy="20" r="6" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.3" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇西南的问位。可以自己问这窑，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进南灶。{{ kilnReadyNow ? '可以问。' : '窑还没问完，再等 ' + Math.ceil(kilnLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: kilnMode === 'alone' }" @click="kilnMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: kilnMode === 'with' }" @click="kilnMode = 'with'">请好友</button>
+          </div>
+          <template v-if="kilnMode === 'alone'">
+            <div v-for="line in kilnAloneLines" :key="line.id" class="item" :class="{ on: kilnPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="kilnPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="kilnName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in kilnWithLines" :key="line.id" class="item" :class="{ on: kilnWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="kilnWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKiln('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!kilnReadyNow || !onTownLane || (kilnMode === 'with' && !kilnName.trim())" @click="askKiln">问窑</button>
           </div>
         </template>
       </template>

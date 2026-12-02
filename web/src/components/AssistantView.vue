@@ -153,6 +153,10 @@ function remain(endsAt: number) {
           <div class="card-top"><b>绣棚</b><small>{{ game.profile?.loom?.needle?.today ? '针已穿' : '可穿针' }}</small></div>
           <p>穿针、换样、拂架，或问一声绣。不加金币。</p>
         </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'kiln'">
+          <div class="card-top"><b>窑棚</b><small>{{ game.profile?.kiln?.blank?.today ? '坯已揉' : '可揉坯' }}</small></div>
+          <p>揉坯、换釉、拂轮，或问一声窑。不加金币。</p>
+        </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>
           <p>记下衣色、绦带和坐骑预览。换上不改步子。</p>

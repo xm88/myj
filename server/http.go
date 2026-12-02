@@ -369,6 +369,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.brushFrame(id)
 		case "/api/loom":
 			a.askLoom(id, s("id"), s("name"))
+		case "/api/blank":
+			a.kneadBlank(id)
+		case "/api/glaze":
+			a.setGlaze(id, s("id"))
+		case "/api/wheel":
+			a.brushWheel(id)
+		case "/api/kiln":
+			a.askKiln(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

@@ -728,7 +728,7 @@ func (a *App) snapshot(l *Live, t float64) M {
 				continue
 			}
 			s := p.State
-			entities = append(entities, M{"id": id, "kind": "player", "templateId": s["weaponType"], "name": s["name"], "level": s["level"], "x": s["x"], "y": s["y"], "hp": s["hp"], "maxHp": p.Stats["maxHp"], "alive": true, "tint": "#f2d48a", "role": "player", "radius": 14, "stalling": str(s["stallId"]) != "", "mount": str(s["mount"]), "dye": str(s["dye"]), "sash": str(s["sash"]), "trail": str(s["trail"]), "emote": shownEmote(s), "tea": shownTea(s), "qin": shownQin(s), "board": shownBoard(s), "eave": shownEave(s), "sweep": shownSweep(s), "linen": shownLinen(s), "well": shownWell(s), "slip": shownSlip(s), "scent": shownScent(s), "bell": shownBell(s), "offer": shownOffer(s), "greet": shownGreet(s), "soil": shownSoil(s), "twig": shownTwig(s), "leaf": shownLeaf(s), "plot": shownPlot(s), "ink": shownInk(s), "sheet": shownSheet(s), "desk": shownDesk(s), "say": shownSay(s), "wood": shownWood(s), "bowl": shownBowl(s), "soot": shownSoot(s), "kin": shownKin(s), "hay": shownHay(s), "mash": shownMash(s), "trough": shownTrough(s), "oat": shownOat(s), "grind": shownGrind(s), "sieve": shownSieve(s), "quern": shownQuern(s), "mill": shownMill(s), "needle": shownNeedle(s), "motif": shownMotif(s), "frame": shownFrame(s), "loom": shownLoom(s), "blank": shownBlank(s), "glaze": shownGlaze(s), "wheel": shownWheel(s), "kiln": shownKiln(s), "brew": shownBrew(s), "pair": shownPair(s), "anvil": shownAnvil(s), "gilt": shownGilt(s), "seat": shownSeat(s), "drill": shownDrill(s), "errand": shownErrand(s), "title": a.plateOf(p)})
+			entities = append(entities, M{"id": id, "kind": "player", "templateId": s["weaponType"], "name": s["name"], "level": s["level"], "x": s["x"], "y": s["y"], "hp": s["hp"], "maxHp": p.Stats["maxHp"], "alive": true, "tint": "#f2d48a", "role": "player", "radius": 14, "stalling": str(s["stallId"]) != "", "mount": str(s["mount"]), "dye": str(s["dye"]), "sash": str(s["sash"]), "trail": str(s["trail"]), "emote": shownEmote(s), "tea": shownTea(s), "qin": shownQin(s), "board": shownBoard(s), "eave": shownEave(s), "sweep": shownSweep(s), "linen": shownLinen(s), "well": shownWell(s), "slip": shownSlip(s), "scent": shownScent(s), "bell": shownBell(s), "offer": shownOffer(s), "greet": shownGreet(s), "soil": shownSoil(s), "twig": shownTwig(s), "leaf": shownLeaf(s), "plot": shownPlot(s), "ink": shownInk(s), "sheet": shownSheet(s), "desk": shownDesk(s), "say": shownSay(s), "wood": shownWood(s), "bowl": shownBowl(s), "soot": shownSoot(s), "kin": shownKin(s), "hay": shownHay(s), "mash": shownMash(s), "trough": shownTrough(s), "oat": shownOat(s), "grind": shownGrind(s), "sieve": shownSieve(s), "quern": shownQuern(s), "mill": shownMill(s), "needle": shownNeedle(s), "motif": shownMotif(s), "frame": shownFrame(s), "loom": shownLoom(s), "blank": shownBlank(s), "glaze": shownGlaze(s), "wheel": shownWheel(s), "kiln": shownKiln(s), "brew": shownBrew(s), "pair": shownPair(s), "anvil": shownAnvil(s), "gilt": shownGilt(s), "seat": shownSeat(s), "drill": shownDrill(s), "errand": shownErrand(s), "lift": shownLift(s), "face": shownFace(s), "reel": shownReel(s), "kite": shownKite(s), "title": a.plateOf(p)})
 		}
 		for _, stall := range a.rows("SELECT s.*, p.name AS owner_name FROM stalls s JOIN players p ON p.id=s.player_id WHERE s.open=1 AND s.map_id=?", i.MapID) {
 			entities = append(entities, M{"id": "stall:" + str(stall["id"]), "kind": "stall", "stallId": stall["id"], "name": stall["title"], "sign": str(stall["sign"]), "owner": stall["owner_name"], "x": stall["x"], "y": stall["y"], "alive": true})
@@ -812,6 +812,10 @@ func (a *App) snapshot(l *Live, t float64) M {
 	self["seat"] = shownSeat(l.State)
 	self["drill"] = shownDrill(l.State)
 	self["errand"] = shownErrand(l.State)
+	self["lift"] = shownLift(l.State)
+	self["face"] = shownFace(l.State)
+	self["reel"] = shownReel(l.State)
+	self["kite"] = shownKite(l.State)
 	self["title"] = a.plateOf(l)
 	self["maxHp"], self["maxMp"], self["expMax"] = l.Stats["maxHp"], l.Stats["maxMp"], expNext(num(l.State["level"]))
 	self["swing"] = math.Max(0, num(l.State["attackAt"])-t)
@@ -860,6 +864,8 @@ func (a *App) snapshot(l *Live, t float64) M {
 		snap["nests"] = a.nestSpots()
 		snap["seats"] = a.seatSpots()
 		snap["drills"] = a.drillSpots()
+		snap["lifts"] = a.liftSpots()
+		snap["faces"] = a.faceSpots()
 	}
 	if follow := a.followOf(str(l.State["id"])); follow != nil {
 		snap["follow"] = follow

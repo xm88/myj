@@ -13,7 +13,7 @@ func TestHearthLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.4.1" || str(cfg["version"]) != "0.4.1" {
+	if str(health["version"]) != "0.4.2" || str(cfg["version"]) != "0.4.2" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	item := a.def("items", pinchItem)

@@ -122,6 +122,7 @@ const titles: Record<string, string> = {
   kiln: '窑棚',
   ridge: '北坪',
   school: '师席',
+  kite: '鸢场',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -191,6 +192,7 @@ const kicker = computed(() => {
     kiln: '星落镇揉一下坯、换一层釉、拂一下轮，或问一声窑',
     ridge: '星落镇北坪炼一下药、合一下宠、敲一下砧，或问一声金',
     school: '星落镇东北屋北边拜一次师、记一门技能，或领一件镇上已有的小事',
+    kite: '星落镇北屋北边起一只鸢、换一面、收一下线，或问一声鸢',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -429,6 +431,12 @@ const giltMode = ref<'alone' | 'with'>('alone')
 const schoolTab = ref<'seat' | 'drill' | 'errand'>('seat')
 const drillPick = ref('breath')
 const errandPick = ref('sweep')
+const kiteTab = ref<'lift' | 'face' | 'reel' | 'ask'>('lift')
+const facePick = ref('yan')
+const kitePick = ref('still')
+const kiteWithPick = ref('share')
+const kiteName = ref('')
+const kiteMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -879,6 +887,39 @@ function handErrand() {
 function loopReady(id: string) {
   const loops = errandLoops.value
   return Boolean(loops[id as 'sweep' | 'bird' | 'slip'])
+}
+
+const kiteFaceRows = computed(() => (game.profile?.kite?.face?.faces ?? []) as { id: string; name: string; color?: string; text: string }[])
+const kiteAloneLines = computed(() => (game.profile?.kite?.ask?.alone ?? []) as { id: string; text: string }[])
+const kiteWithLines = computed(() => (game.profile?.kite?.ask?.with ?? []) as { id: string; text: string }[])
+const liftToday = computed(() => Boolean(game.profile?.kite?.lift?.today))
+const faceToday = computed(() => Boolean(game.profile?.kite?.face?.today))
+const reelLeft = computed(() => Math.max(0, Number(game.profile?.kite?.reel?.until || 0) - clock.value))
+const reelReadyNow = computed(() => reelLeft.value <= 0)
+const kiteLeft = computed(() => Math.max(0, Number(game.profile?.kite?.ask?.until || 0) - clock.value))
+const kiteReadyNow = computed(() => kiteLeft.value <= 0)
+const liftRows = computed(() => (game.profile?.kite?.lift?.rows ?? []) as { name?: string }[])
+const shownFaces = computed(() => (game.profile?.kite?.face?.rows ?? []) as { name?: string; faceName?: string }[])
+
+function walkKite(kind: 'lift' | 'face' | 'reel' | 'ask') {
+  const spot = game.profile?.kite?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setKiteFace() {
+  if (faceToday.value) return
+  void game.act('/api/face', { id: facePick.value })
+}
+
+function askKite() {
+  if (!kiteReadyNow.value) return
+  if (kiteMode.value === 'with') {
+    if (!kiteName.value.trim()) return
+    void game.act('/api/kite', { id: kiteWithPick.value, name: kiteName.value.trim() })
+    return
+  }
+  void game.act('/api/kite', { id: kitePick.value })
 }
 
 function askStove() {
@@ -3035,6 +3076,120 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkSchool('errand')">走到交差的席</button>
             <button v-if="!errandToday" type="button" class="btn lantern" :disabled="!seatDone || !onTownLane" @click="takeErrand">领下</button>
             <button v-else type="button" class="btn lantern" :disabled="errandHanded || !onTownLane" @click="handErrand">交差</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'kite'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: kiteTab === 'lift' }" @click="kiteTab = 'lift'">起鸢</button>
+          <button type="button" :class="{ on: kiteTab === 'face' }" @click="kiteTab = 'face'">换鸢</button>
+          <button type="button" :class="{ on: kiteTab === 'reel' }" @click="kiteTab = 'reel'">收线</button>
+          <button type="button" :class="{ on: kiteTab === 'ask' }" @click="kiteTab = 'ask'">问鸢</button>
+        </div>
+        <template v-if="kiteTab === 'lift'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 10 L62 32 L44 54 L26 32 Z" fill="#e7d7c4" stroke="#6b4423" stroke-width="2" />
+              <path d="M44 10 V54 M26 32 H62" stroke="#c4513a" stroke-width="1.2" />
+              <path d="M44 54 V60" stroke="#c4513a" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>起一只</h3>
+              <p class="lede">一天一次，人要站在星落镇北屋北边的鸢架上。鸢不进背包，也不涨采集熟练。也不是河灯，不在月光湖。</p>
+              <p class="lede">场上现在 {{ game.profile?.kite?.lift?.count || 0 }}/{{ game.profile?.kite?.lift?.cap || 6 }} 处。{{ liftToday ? '今天已经起过了。' : '今天还可以起一只。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKite('lift')">走到鸢架</button>
+            <button type="button" class="btn lantern" :disabled="liftToday || !onTownLane" @click="game.act('/api/lift')">起鸢</button>
+          </div>
+          <p v-if="!liftRows.length" class="empty">鸢架上这会儿还是空的。</p>
+          <div v-for="(row, index) in liftRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 起过</small></span>
+          </div>
+        </template>
+        <template v-else-if="kiteTab === 'face'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M28 16 L44 32 L28 48 L12 32 Z" fill="#e7d7c4" stroke="#6b4423" stroke-width="1.6" />
+              <path d="M52 16 L68 32 L52 48 L36 32 Z" fill="#d4b4c8" stroke="#6b4423" stroke-width="1.6" />
+              <path d="M76 20 L84 32 L76 44 L68 32 Z" fill="#e8eef2" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>换一面</h3>
+              <p class="lede">只在星落镇北屋北边的鸢案。三面都是现成的，不能自己写。不进背包，也不是河灯，不进衣橱。</p>
+              <p class="lede">案上现在 {{ game.profile?.kite?.face?.count || 0 }}/{{ game.profile?.kite?.face?.cap || 6 }} 面。{{ faceToday ? '今天已经换过了。' : '今天还可以换一面。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="face in kiteFaceRows" :key="face.id" class="item" :class="{ on: facePick === face.id }">
+            <span><i class="swatch" :style="{ background: face.color || '#e7d7c4' }" />{{ face.name }}<small> · {{ face.text }}</small></span>
+            <button type="button" class="btn light" @click="facePick = face.id">选这面</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKite('face')">走到鸢案</button>
+            <button type="button" class="btn lantern" :disabled="faceToday || !onTownLane" @click="setKiteFace">换上</button>
+          </div>
+          <p v-if="!shownFaces.length" class="empty">鸢案上这会儿还是空的。</p>
+          <div v-for="(face, index) in shownFaces" :key="index" class="item">
+            <span>{{ face.name || '旅人' }}<small> · {{ face.faceName || '鸢' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="kiteTab === 'reel'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="36" cy="36" r="12" fill="none" stroke="#8a6244" stroke-width="3" />
+              <circle cx="36" cy="36" r="3" fill="#6b4423" />
+              <path d="M48 36 C58 28 64 18 72 12" stroke="#c4513a" stroke-width="1.4" fill="none" />
+              <path d="M72 12 L80 18 L72 24 L64 18 Z" fill="#e7d7c4" stroke="#6b4423" stroke-width="1.3" />
+            </svg>
+            <div>
+              <h3>收一下</h3>
+              <p class="lede">只在星落镇北屋北边的线轴。不抛竿，不放河灯。收完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ reelReadyNow ? '线歇好了。' : '线还没收完，再等 ' + Math.ceil(reelLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKite('reel')">走到线轴</button>
+            <button type="button" class="btn lantern" :disabled="!reelReadyNow || !onTownLane" @click="game.act('/api/reel')">收线</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M44 14 L54 28 L44 42 L34 28 Z" fill="#e8eef2" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M36 40 H28 M52 40 H60" stroke="#c4513a" stroke-width="1.2" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北屋北边的问位。可以自己问这鸢，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ kiteReadyNow ? '可以问。' : '鸢还没问完，再等 ' + Math.ceil(kiteLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: kiteMode === 'alone' }" @click="kiteMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: kiteMode === 'with' }" @click="kiteMode = 'with'">请好友</button>
+          </div>
+          <template v-if="kiteMode === 'alone'">
+            <div v-for="line in kiteAloneLines" :key="line.id" class="item" :class="{ on: kitePick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="kitePick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="kiteName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in kiteWithLines" :key="line.id" class="item" :class="{ on: kiteWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="kiteWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKite('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!kiteReadyNow || !onTownLane || (kiteMode === 'with' && !kiteName.trim())" @click="askKite">问鸢</button>
           </div>
         </template>
       </template>

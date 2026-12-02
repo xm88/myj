@@ -3886,6 +3886,71 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @keyframes school-glint { 50% { transform: translateY(-4px); opacity: 0.3; } }
 .ride.school-bow { animation: school-bow 800ms ease-in-out 1; transform-origin: 50% 100%; }
 @keyframes school-bow { 40% { transform: translateY(2px) rotate(-6deg); } }
+.kite-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 300px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.kite-marks .emote-bubble { position: static; transform: none; }
+.kite-spool {
+  position: absolute;
+  z-index: 2;
+  width: 64px;
+  height: 48px;
+  margin: -40px 0 0 -32px;
+  pointer-events: none;
+}
+.kite-spool svg { display: block; width: 64px; height: 48px; }
+.kite-mark { overflow: visible; }
+.kite-float, .kite-swatch {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.kite-float b, .kite-swatch b {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 2px auto 0;
+  background: #e7d7c4;
+  border: 1px solid #6b4423;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.kite-drift {
+  position: absolute;
+  left: 4px;
+  top: -6px;
+  width: 8px;
+  height: 2px;
+  background: #c4513a;
+  animation: kite-drift 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.kite-drift:last-child { left: 8px; animation-delay: 0.4s; }
+@keyframes kite-drift { 50% { transform: translateY(-4px); opacity: 0.45; } }
+.kite-swatch b { animation: kite-sway 2.4s ease-in-out infinite; }
+@keyframes kite-sway { 50% { transform: translateX(2px); } }
+.kite-string {
+  position: absolute;
+  left: 4px;
+  top: -8px;
+  width: 2px;
+  height: 8px;
+  background: #c4513a;
+  animation: kite-string 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.kite-string:last-child { left: 12px; animation-delay: 0.35s; }
+@keyframes kite-string { 50% { transform: scaleY(0.4); opacity: 0.35; } }
+.ride.kite-gaze { animation: kite-gaze 800ms ease-in-out 1; transform-origin: 50% 100%; }
+@keyframes kite-gaze { 40% { transform: translateY(-2px) rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) {
   .season-veil i { display: none !important; }
   .lake-lamp i { animation: none !important; transform: none !important; }
@@ -3939,4 +4004,9 @@ button.item { width: 100%; text-align: left; color: inherit; }
   .school-star b { animation: none !important; transform: rotate(45deg); }
   .ride.school-bow { animation: none !important; transform: none !important; }
   .school-mat, .school-bow, .school-star, .school-mark, .school-marks { visibility: visible; opacity: 1; }
+  .kite-drift { display: none !important; }
+  .kite-swatch b { animation: none !important; transform: none !important; }
+  .kite-string { display: none !important; }
+  .ride.kite-gaze { animation: none !important; transform: none !important; }
+  .kite-spool, .kite-float, .kite-swatch, .kite-mark, .kite-marks { visibility: visible; opacity: 1; }
 }

@@ -1,4 +1,4 @@
-// V0.4.0：炼药、合宠、打造、炼金。税、步速、伤害、掉落、门、天气、巷里、院落、龛前、西圃、东塾、南灶、槽棚、磨坊、绣棚和窑棚没有改。
+// V0.4.1：炼药、合宠、打造、炼金。税、步速、伤害、掉落、门、天气、巷里、院落、龛前、西圃、东塾、南灶、槽棚、磨坊、绣棚和窑棚没有改。
 // 合剂仍是凝胶丸和露茶包。合灵仍只收召唤兽。制造、淬炼和打造任务仍走原来的窗口。晾巾仍是院落里那一条。
 // 药印、宠印、造印、金印只挂在原来的功绩板上。
 
@@ -18,7 +18,7 @@ func TestRidgeLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.4.0" || str(cfg["version"]) != "0.4.0" || len(objects(cfg["veils"])) != len(veilCatalog) || len(objects(cfg["blends"])) != 2 {
+	if str(health["version"]) != "0.4.1" || str(cfg["version"]) != "0.4.1" || len(objects(cfg["veils"])) != len(veilCatalog) || len(objects(cfg["blends"])) != 2 {
 		t.Fatalf("version health=%v config=%v veils=%v blends=%v", health["version"], cfg["version"], cfg["veils"], len(objects(cfg["blends"])))
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)
@@ -39,7 +39,7 @@ func TestRidgeLeavesTheOldRules(t *testing.T) {
 	if len(seals) != len(sealCatalog) {
 		t.Fatalf("seals %d", len(seals))
 	}
-	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "lamp", "pin", "look", "friend"}
+	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "school", "lamp", "pin", "look", "friend"}
 	got := map[string]bool{}
 	for i, row := range seals {
 		got[str(row["id"])] = true

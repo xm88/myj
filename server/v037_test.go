@@ -14,7 +14,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.4.0" || str(cfg["version"]) != "0.4.0" {
+	if str(health["version"]) != "0.4.1" || str(cfg["version"]) != "0.4.1" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)
@@ -22,11 +22,11 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	if len(seals) != len(sealCatalog) {
 		t.Fatalf("seals %d", len(seals))
 	}
-	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "lamp", "pin", "look", "friend"}
+	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "school", "lamp", "pin", "look", "friend"}
 	names := map[string]string{
 		"dew": "露印", "visit": "登门印", "shore": "岸边印", "path": "路印", "wave": "招呼印", "idle": "闲印",
 		"tea": "茶印", "lane": "巷印", "yard": "院印", "niche": "龛印", "bed": "圃印", "hall": "塾印",
-		"stove": "灶印", "crib": "槽印", "mill": "磨印", "loom": "绣印", "kiln": "窑印", "brew": "药印", "pair": "宠印", "anvil": "造印", "gilt": "金印", "lamp": "灯印", "pin": "书印", "look": "橱印", "friend": "友印",
+		"stove": "灶印", "crib": "槽印", "mill": "磨印", "loom": "绣印", "kiln": "窑印", "brew": "药印", "pair": "宠印", "anvil": "造印", "gilt": "金印", "school": "师印", "lamp": "灯印", "pin": "书印", "look": "橱印", "friend": "友印",
 	}
 	needs := map[string]string{
 		"dew":    "在翠叶森林采过露芽",
@@ -50,6 +50,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 		"pair":   "在星落镇合过宠",
 		"anvil":  "在星落镇打造过一下",
 		"gilt":   "在星落镇炼过金",
+		"school": "在星落镇拜过师、练过师门技能，或交过师门任务",
 		"lamp":   "在月光湖放过一盏河灯",
 		"pin":    "在世界地图上夹过一面书签",
 		"look":   "在衣橱记下过一套样子",
@@ -58,7 +59,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	bands := map[string]string{
 		"dew": "门口", "visit": "门口", "shore": "门口", "path": "门口", "wave": "门口", "idle": "门口",
 		"tea": "镇上", "lane": "镇上", "yard": "镇上", "niche": "镇上", "bed": "镇上", "hall": "镇上",
-		"stove": "镇上", "crib": "镇上", "mill": "镇上", "loom": "镇上", "kiln": "镇上", "brew": "镇上", "pair": "镇上", "anvil": "镇上", "gilt": "镇上", "lamp": "路上", "pin": "路上", "look": "衣橱", "friend": "好友",
+		"stove": "镇上", "crib": "镇上", "mill": "镇上", "loom": "镇上", "kiln": "镇上", "brew": "镇上", "pair": "镇上", "anvil": "镇上", "gilt": "镇上", "school": "镇上", "lamp": "路上", "pin": "路上", "look": "衣橱", "friend": "好友",
 	}
 	if len(seals) != len(want) {
 		t.Fatalf("seal order %d", len(seals))

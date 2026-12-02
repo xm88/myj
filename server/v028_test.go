@@ -13,7 +13,7 @@ func TestLifePackLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.4.0" || str(cfg["version"]) != "0.4.0" || len(objects(cfg["veils"])) != len(veilCatalog) {
+	if str(health["version"]) != "0.4.1" || str(cfg["version"]) != "0.4.1" || len(objects(cfg["veils"])) != len(veilCatalog) {
 		t.Fatalf("version health=%v config=%v veils=%v", health["version"], cfg["version"], cfg["veils"])
 	}
 	seals := objects(a.profile(id)["seals"])

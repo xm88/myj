@@ -83,7 +83,7 @@ function remain(endsAt: number) {
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'slate'">
           <div class="card-top"><b>名帖</b><small>{{ game.profile?.titleName || '未挂称谓' }}</small></div>
-          <p>一日三件事和名字上的称谓。做完不加金币。</p>
+          <p>一日三件事和名字上的称谓。做完不加金币。{{ game.profile?.school?.seat?.note ? game.profile.school.seat.note + '，不挂到名字上。' : '' }}</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'social'">
           <div class="card-top"><b>好友</b><small>驿站 {{ game.profile?.unreadMail || 0 }}</small></div>
@@ -160,6 +160,10 @@ function remain(endsAt: number) {
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'ridge'">
           <div class="card-top"><b>北坪</b><small>{{ game.profile?.ridge?.brew?.today ? '药已炼' : '可炼药' }}</small></div>
           <p>炼药、合宠、打造，或问一声金。不加金币。</p>
+        </button>
+        <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'school'">
+          <div class="card-top"><b>师席</b><small>{{ game.profile?.school?.seat?.done ? '已拜' : '可拜师' }}</small></div>
+          <p>拜一次师，记一门技能，或领一件镇上的小事。不加金币。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'looks'">
           <div class="card-top"><b>衣橱</b><small>{{ game.profile?.looks?.length || 0 }}/3</small></div>

@@ -385,6 +385,12 @@ func (a *App) route(r *http.Request, b M) any {
 			a.tapAnvil(id)
 		case "/api/gilt":
 			a.askGilt(id, s("id"), s("name"))
+		case "/api/seat":
+			a.bowSeat(id)
+		case "/api/drill":
+			a.practiceDrill(id, s("id"))
+		case "/api/errand":
+			a.runErrand(id, s("id"), s("act"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

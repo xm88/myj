@@ -266,6 +266,7 @@ const panels = [
   ['loom', '绣棚'],
   ['kiln', '窑棚'],
   ['ridge', '北坪'],
+  ['school', '师席'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -543,6 +544,7 @@ const millLabel = computed(() => (game.profile?.mill?.grind?.today ? '磨坊' : 
 const loomLabel = computed(() => (game.profile?.loom?.needle?.today ? '绣棚' : '穿针'))
 const kilnLabel = computed(() => (game.profile?.kiln?.blank?.today ? '窑棚' : '揉坯'))
 const ridgeLabel = computed(() => (game.profile?.ridge?.brew?.today ? '北坪' : '炼药'))
+const schoolLabel = computed(() => (game.profile?.school?.seat?.done ? '师席' : '拜师'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -652,6 +654,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'loom' }" @click="toggle('loom')">{{ loomLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'kiln' }" @click="toggle('kiln')">{{ kilnLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'ridge' }" @click="toggle('ridge')">{{ ridgeLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'school' }" @click="toggle('school')">{{ schoolLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -777,7 +780,7 @@ onBeforeUnmount(() => {
         <p>战斗时如果想先看地图，点「返回地图」。镜头跟着你走过相邻的地块，走到门外就进下一片，不会被拉回入口。副本仍是单独一张。摆摊和当面交易都要站在旁边，成交扣和拍卖一样的旅税。</p>
         <p>点自己的名字，或下面的「角色」，可以看属性和换技能。技能栏一次放 4 个：先点栏位，再点要换上的技能。</p>
         <p>摆摊可以写一句招牌，货按兵器、丹食、材料和杂货分架，旅税还是原来的。队长可以定跟上、打怪、采集或回镇，队员看见方向，步子不变。艾兰、霍特、米娜和林守会记熟脸，认得你之后能挂「镇上的熟脸」，不加属性。制造窗口里的合剂用背包和仓库的材料，不涨熟练。</p>
-        <p>右边日程条可以看今日小事、抛竿、采露和路谊。星落镇或月光湖可以抛一竿。翠叶森林可以采一枝露芽，不涨采集熟练。露芽一天能留给一位好友，话是现成的。功绩板上的印不加属性。衣橱能记下三套样子，换上不改属性。聊天栏可以招手、作揖、喝彩，旁边的人看得见。系统开了「减少动态效果」时，招呼只留字，镇上的灯也不闪。</p>
+        <p>右边日程条可以看今日小事、抛竿、采露和路谊。星落镇或月光湖可以抛一竿。翠叶森林可以采一枝露芽，不涨采集熟练。露芽一天能留给一位好友，话是现成的。功绩板上的印不加属性。衣橱能记下三套样子，换上不改属性。聊天栏可以招手、作揖、喝彩，旁边的人看得见。系统开了「减少动态效果」时，招呼只留字，镇上的灯也不闪。东北屋北边的师席可以拜一次师，记一门敛息、盘手或记星，或领一件扫阶、喂雀、贴笺再回来交差。师印记在原来的功绩板上，不挂到名字上。</p>
         <p>星落镇的巷里可以弹一支现成的曲子，或听街上正在弹的；也可以和石棋对一手，或请已经在镇上的好友。广场上一天撒一把碎渣，麻雀只是看着。白天的细雨还在下时，走到北屋檐下能让衣角干一会儿。系统开了「减少动态效果」时，琴音、麻雀和檐滴都停住。</p>
         <p>星落镇的院子里可以扫一下西南屋的石阶，在东北屋的绳子上晾一条现成的巾，到西街井台打一桶，或在东南屋的墙上贴一句现成的话。也可以读：好友今天贴过就看见那一张。扫帚、井水和纸都不进背包，巾也不进衣橱。系统开了「减少动态效果」时，灰、巾摆、水纹和纸都不动，痕迹还在。</p>
         <p>星落镇北面的石龛可以上一支现成的香，摇一下铃，供一份现成的果，或问一声安。可以自己问，也可以请已经在镇上的好友。香和果都不进背包。系统开了「减少动态效果」时，烟、铃摆、盏光和问安的躬都停住，香、铃、果和字还在。</p>

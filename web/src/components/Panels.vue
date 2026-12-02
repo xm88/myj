@@ -121,6 +121,7 @@ const titles: Record<string, string> = {
   loom: '绣棚',
   kiln: '窑棚',
   ridge: '北坪',
+  school: '师席',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -189,6 +190,7 @@ const kicker = computed(() => {
     loom: '星落镇穿一根针、换一纹样、拂一下架，或问一声绣',
     kiln: '星落镇揉一下坯、换一层釉、拂一下轮，或问一声窑',
     ridge: '星落镇北坪炼一下药、合一下宠、敲一下砧，或问一声金',
+    school: '星落镇东北屋北边拜一次师、记一门技能，或领一件镇上已有的小事',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -424,6 +426,9 @@ const giltPick = ref('still')
 const giltWithPick = ref('share')
 const giltName = ref('')
 const giltMode = ref<'alone' | 'with'>('alone')
+const schoolTab = ref<'seat' | 'drill' | 'errand'>('seat')
+const drillPick = ref('breath')
+const errandPick = ref('sweep')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -837,6 +842,43 @@ function askGilt() {
     return
   }
   void game.act('/api/gilt', { id: giltPick.value })
+}
+
+const schoolDrills = computed(() => (game.profile?.school?.drill?.drills ?? []) as { id: string; name: string; color?: string; text: string }[])
+const schoolErrands = computed(() => (game.profile?.school?.errand?.errands ?? []) as { id: string; name: string; text: string }[])
+const seatDone = computed(() => Boolean(game.profile?.school?.seat?.done))
+const drillToday = computed(() => Boolean(game.profile?.school?.drill?.today))
+const errandToday = computed(() => Boolean(game.profile?.school?.errand?.today))
+const errandHanded = computed(() => Boolean(game.profile?.school?.errand?.handed))
+const errandId = computed(() => String(game.profile?.school?.errand?.id || ''))
+const seatRows = computed(() => (game.profile?.school?.seat?.rows ?? []) as { name?: string }[])
+const drillRows = computed(() => (game.profile?.school?.drill?.rows ?? []) as { name?: string; drillName?: string }[])
+const errandLoops = computed(() => (game.profile?.school?.errand?.loops ?? {}) as { sweep?: boolean; bird?: boolean; slip?: boolean })
+
+function walkSchool(kind: 'seat' | 'drill' | 'errand') {
+  const spot = game.profile?.school?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function practiceDrill() {
+  if (drillToday.value || !seatDone.value) return
+  void game.act('/api/drill', { id: drillPick.value })
+}
+
+function takeErrand() {
+  if (errandToday.value || !seatDone.value) return
+  void game.act('/api/errand', { id: errandPick.value, act: 'take' })
+}
+
+function handErrand() {
+  if (!errandToday.value || errandHanded.value) return
+  void game.act('/api/errand', { id: errandId.value || errandPick.value, act: 'hand' })
+}
+
+function loopReady(id: string) {
+  const loops = errandLoops.value
+  return Boolean(loops[id as 'sweep' | 'bird' | 'slip'])
 }
 
 function askStove() {
@@ -2920,6 +2962,83 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
         </template>
       </template>
 
+      <template v-else-if="game.panel === 'school'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: schoolTab === 'seat' }" @click="schoolTab = 'seat'">拜师</button>
+          <button type="button" :class="{ on: schoolTab === 'drill' }" @click="schoolTab = 'drill'">师门技能</button>
+          <button type="button" :class="{ on: schoolTab === 'errand' }" @click="schoolTab = 'errand'">师门任务</button>
+        </div>
+        <template v-if="schoolTab === 'seat'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 46 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M24 44 H64 V30 H24 Z" fill="#efe2c4" stroke="#6b4423" stroke-width="2" />
+              <path d="M36 30 V18 H52 V30" fill="none" stroke="#c4513a" stroke-width="1.6" />
+              <circle cx="44" cy="14" r="3" fill="#e2b15a" />
+            </svg>
+            <div>
+              <h3>拜一次</h3>
+              <p class="lede">只在星落镇东北屋北边的师席。拜一次就够，不按天重来。不进称谓，也不进引路。</p>
+              <p class="lede">席上现在 {{ game.profile?.school?.seat?.count || 0 }}/{{ game.profile?.school?.seat?.cap || 6 }} 处。{{ seatDone ? '师席已拜。这不是称谓。' : '还没拜过。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkSchool('seat')">走到师席</button>
+            <button type="button" class="btn lantern" :disabled="seatDone || !onTownLane" @click="game.act('/api/seat')">拜师</button>
+          </div>
+          <p v-if="!seatRows.length" class="empty">席上这会儿还没有人拜过。</p>
+          <div v-for="(row, index) in seatRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 拜过</small></span>
+          </div>
+        </template>
+        <template v-else-if="schoolTab === 'drill'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 10 L50 28 H68 L54 38 L60 56 L44 46 L28 56 L34 38 L20 28 H38 Z" fill="#d7e4f2" stroke="#3a4a58" stroke-width="2" />
+            </svg>
+            <div>
+              <h3>记一门</h3>
+              <p class="lede">拜过之后，一天在席上记一门。三门都是现成的，不能自己写。只记在册上，不进心法，不改技能栏、系数和伤害。</p>
+              <p class="lede">席上现在 {{ game.profile?.school?.drill?.count || 0 }}/{{ game.profile?.school?.drill?.cap || 6 }} 处。{{ !seatDone ? '先拜师。' : drillToday ? '今天已经记过了。' : '今天还可以记一门。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="drill in schoolDrills" :key="drill.id" class="item" :class="{ on: drillPick === drill.id }">
+            <span><i class="swatch" :style="{ background: drill.color || '#c9d4c2' }" />{{ drill.name }}<small> · {{ drill.text }}</small></span>
+            <button type="button" class="btn light" @click="drillPick = drill.id">选这门</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkSchool('drill')">走到记技的席</button>
+            <button type="button" class="btn lantern" :disabled="!seatDone || drillToday || !onTownLane" @click="practiceDrill">记下</button>
+          </div>
+          <p v-if="!drillRows.length" class="empty">记技的席这会儿还是空的。</p>
+          <div v-for="(row, index) in drillRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · {{ row.drillName || '技' }}</small></span>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M30 12 H58 V50 H30 Z" fill="#f4ead4" stroke="#6b4423" stroke-width="2" />
+              <path d="M36 22 H52 M36 30 H52 M36 38 H48" stroke="#8a6244" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            <div>
+              <h3>领一件</h3>
+              <p class="lede">拜过之后，一天领一件镇上已经有的小事。扫阶、喂雀和贴笺仍在原来的地方做，规则不改。做完回到这里交差。不加金币，也不算一日三件事。</p>
+              <p class="lede">{{ !seatDone ? '先拜师。' : errandHanded ? '今天已经交过了。' : errandToday ? '领的是这一件，做完再交。' : '今天还可以领一件。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="errand in schoolErrands" :key="errand.id" class="item" :class="{ on: (errandToday ? errandId : errandPick) === errand.id }">
+            <span>{{ errand.name }}<small> · {{ errand.text }}{{ loopReady(errand.id) ? ' 今天已经做过。' : '' }}</small></span>
+            <button type="button" class="btn light" :disabled="errandToday" @click="errandPick = errand.id">选这件</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkSchool('errand')">走到交差的席</button>
+            <button v-if="!errandToday" type="button" class="btn lantern" :disabled="!seatDone || !onTownLane" @click="takeErrand">领下</button>
+            <button v-else type="button" class="btn lantern" :disabled="errandHanded || !onTownLane" @click="handErrand">交差</button>
+          </div>
+        </template>
+      </template>
+
       <template v-else-if="game.panel === 'merit'">
         <div class="merit-sum">
           <b>已亮 {{ meritLit }}/{{ meritSeals.length }}</b>
@@ -3379,6 +3498,8 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
             {{ game.profile.day?.kept ? '今日已收下' : '收下称谓' }}
           </button>
         </div>
+        <h3>师席</h3>
+        <p class="lede">{{ game.profile?.school?.seat?.note || '还没在师席拜过。' }} 这不是称谓，不挂到名字上，也不进引路。</p>
         <h3>称谓</h3>
         <p v-if="game.profile.bondName" class="lede">同行的人：{{ game.profile.bondName }}</p>
         <p class="lede">挂在地图名字上面。旁边的人也能看见。不加攻击、防御、生命或速度。</p>

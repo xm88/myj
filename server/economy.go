@@ -263,7 +263,10 @@ func (a *App) requestFriend(id, name string) {
 
 // acceptFriend 只允许收件人接受待处理的好友申请。
 func (a *App) acceptFriend(id, request string) {
-	check(a.run("UPDATE friends SET status='accepted' WHERE id=? AND to_id=? AND status='pending'", request, id) == 1, "没有这条申请")
+	row := a.one("SELECT from_id FROM friends WHERE id=? AND to_id=? AND status='pending'", request, id)
+	check(row != nil && a.run("UPDATE friends SET status='accepted' WHERE id=? AND to_id=? AND status='pending'", request, id) == 1, "没有这条申请")
+	a.keepMerit(id, "friendKept")
+	a.keepMerit(str(row["from_id"]), "friendKept")
 	a.notify(id)
 }
 

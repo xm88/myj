@@ -435,6 +435,7 @@ func (a *App) saveLook(id, name string) {
 	dye, mount, sash := a.currentLook(id)
 	rows = append(rows, M{"id": uid(), "name": name, "dye": dye, "mount": mount, "sash": sash})
 	a.saveLooks(id, rows)
+	a.keepMerit(id, "lookKept")
 	a.toast(id, "记下了「"+name+"」。只是这一身的样子")
 	a.notify(id)
 }

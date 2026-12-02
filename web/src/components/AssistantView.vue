@@ -24,6 +24,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
 const castReadyNow = computed(() => clock.value >= Number(game.profile?.castUntil || 0))
 const pinchReadyNow = computed(() => clock.value >= Number(game.profile?.pinchUntil || 0))
 const sealLit = computed(() => (game.profile?.seals ?? []).filter((seal: { open?: boolean }) => seal.open).length)
+const sealGot = computed(() => (game.profile?.seals ?? []).reduce((sum: number, seal: { got?: number }) => sum + Number(seal.got || 0), 0))
+const sealSpan = computed(() => (game.profile?.seals ?? []).reduce((sum: number, seal: { span?: number }) => sum + Number(seal.span || 0), 0))
 
 function remain(endsAt: number) {
   const left = Math.max(0, endsAt - clock.value)
@@ -104,8 +106,8 @@ function remain(endsAt: number) {
           <p>翠叶森林捏一枝露芽。不涨熟练，也不能卖。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'merit'">
-          <div class="card-top"><b>功绩</b><small>{{ sealLit }}/{{ game.profile?.seals?.length || 0 }}</small></div>
-          <p>板上的印只供看。茶印也一样，不加属性，也不挂到名字上。</p>
+          <div class="card-top"><b>功绩</b><small>印 {{ sealLit }}/{{ game.profile?.seals?.length || 0 }}</small></div>
+          <p>做成一件就亮，细事 {{ sealGot }}/{{ sealSpan }} 按件记着。不加属性，也不挂到名字上。</p>
         </button>
         <button class="phone-card" type="button" @click="game.setMode('play'); game.panel = 'tea'">
           <div class="card-top"><b>茶席</b><small>{{ game.profile?.tea?.ready ? '可坐' : '茶还温着' }}</small></div>

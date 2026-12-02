@@ -120,6 +120,7 @@ func (a *App) pinPlace(id, mapID, name string) {
 	}
 	pins = append(pins, M{"id": uid(), "mapId": mapID, "name": clean})
 	row["pins"] = pins
+	row["pinKept"] = true
 	a.writeFolio(id, row)
 	a.toast(id, "记下了「"+clean+"」。书签不传送")
 	a.notify(id)

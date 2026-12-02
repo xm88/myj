@@ -31,6 +31,8 @@ const count = ref(1)
 const guildName = ref('')
 /** 申请添加好友的目标角色名输入。 */
 const friendName = ref('')
+/** 功绩板上当前看着的那一枚印。空着就看第一枚。 */
+const meritPick = ref('')
 /** 驿站短信的收件人和正文。不带附件。 */
 const noteName = ref('')
 const noteBody = ref('')
@@ -132,6 +134,28 @@ const titles: Record<string, string> = {
 }
 /** 根据当前打开的面板选择窗口标题。 */
 const title = computed(() => titles[game.panel] ?? '窗口')
+/** 功绩板上的印。顺序和分栏都跟服务器的目录走。 */
+const meritSeals = computed(() => (game.profile?.seals ?? []) as { id: string; name: string; need: string; band?: string; open?: boolean; got?: number; span?: number; marks?: { id: string; name: string; done?: boolean }[] }[])
+const meritBands = computed(() => {
+  const out: { name: string; seals: typeof meritSeals.value }[] = []
+  for (const seal of meritSeals.value) {
+    const name = seal.band || '功绩'
+    const last = out[out.length - 1]
+    if (!last || last.name !== name) out.push({ name, seals: [seal] })
+    else last.seals.push(seal)
+  }
+  return out
+})
+const meritFocus = computed(() => meritSeals.value.find((seal) => seal.id === meritPick.value) ?? meritSeals.value.find((seal) => seal.open) ?? meritSeals.value[0])
+const meritLit = computed(() => meritSeals.value.filter((seal) => seal.open).length)
+const meritGot = computed(() => meritSeals.value.reduce((sum, seal) => sum + Number(seal.got || 0), 0))
+const meritSpan = computed(() => meritSeals.value.reduce((sum, seal) => sum + Number(seal.span || 0), 0))
+/** 点分栏时看这一栏里已经亮的印，没有就看第一枚。 */
+function pickMeritBand(name: string) {
+  const band = meritBands.value.find((row) => row.name === name)
+  const seal = band?.seals.find((row) => row.open) ?? band?.seals[0]
+  if (seal) meritPick.value = seal.id
+}
 /** 窗口标题下的一行说明，只写和这一扇窗有关的事。 */
 const kicker = computed(() => {
   const lines: Record<string, string> = {
@@ -159,7 +183,7 @@ const kicker = computed(() => {
     stove: '星落镇添一把柴、温一碗粥、拂一下灶，或问一声灶',
     crib: '星落镇添一把料、换一槽料、拂一下槽，或问一声槽',
     mill: '星落镇推一圈磨、换一箩、拂一下磨，或问一声磨',
-    merit: '印只挂在板上。不加属性，也不进名字',
+    merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
     stall: '买家支付标价，旅税从卖家手里扣。招牌和架子不改税',
@@ -1078,7 +1102,7 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
 <template>
   <!-- 功能弹窗：统一角色、装备、派遣、制造、拍卖、公会、社交、任务和队伍操作。 -->
   <Transition name="sheet">
-  <section v-if="game.panel" class="panel" :class="['win-' + game.panel, { wide: game.panel === 'travel' || game.panel === 'album' }]">
+  <section v-if="game.panel" class="panel" :class="['win-' + game.panel, { wide: game.panel === 'travel' || game.panel === 'album' || game.panel === 'merit' }]">
     <div class="panel-head">
       <div class="panel-title">
         <h2>{{ title }}</h2>
@@ -2439,14 +2463,48 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
       </template>
 
       <template v-else-if="game.panel === 'merit'">
-        <p class="lede">印从已经做过的事里亮起来。原来的六枚仍是采露、登门、抛竿、路谊、招呼、今日有闲。茶印是坐过茶席。巷印是抚过琴、对过弈、喂过雀，或在檐下躲过雨。院印是扫过阶、晾过巾、打过井水，或贴过墙笺。龛印是上过香、摇过铃、供过果，或问过安。圃印是培过土、插过枝、拂过叶，或问过圃。塾印是研过墨、铺过纸、拂过案，或问过句。灶印是添过柴、温过粥、拂过灶，或问过灶。槽印是添过料、换过料、拂过槽，或问过槽。磨印是推过磨、换过箩、拂过磨，或问过磨。不挂到名字上，不加攻击、防御、生命和速度。</p>
-        <div class="seal-grid">
-          <article v-for="seal in game.profile?.seals ?? []" :key="seal.id" class="merit-seal" :class="{ open: seal.open }">
-            <i>{{ String(seal.name || '').slice(0, 1) }}</i>
-            <b>{{ seal.name }}</b>
-            <small>{{ seal.open ? '已记下' : seal.need }}</small>
+        <div class="merit-sum">
+          <b>已亮 {{ meritLit }}/{{ meritSeals.length }}</b>
+          <span>细事 {{ meritGot }}/{{ meritSpan }}</span>
+        </div>
+        <div class="seg thin merit-tabs">
+          <button v-for="band in meritBands" :key="band.name" type="button" :class="{ on: meritFocus && meritFocus.band === band.name }" @click="pickMeritBand(band.name)">{{ band.name }} {{ band.seals.filter((seal) => seal.open).length }}/{{ band.seals.length }}</button>
+        </div>
+        <div v-if="meritFocus" class="merit-board">
+          <div class="seal-grid">
+            <button v-for="seal in (meritBands.find((band) => band.name === meritFocus.band)?.seals ?? [])" :key="seal.id" type="button" class="merit-seal" :class="{ open: seal.open, on: meritFocus.id === seal.id }" @click="meritPick = seal.id">
+              <svg class="merit-stamp" viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.4" />
+                <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1" />
+                <text x="32" y="39" text-anchor="middle">{{ String(seal.name || '').slice(0, 1) }}</text>
+              </svg>
+              <b>{{ seal.name }}</b>
+              <small>{{ seal.open ? '已亮' : '未记' }} {{ seal.got || 0 }}/{{ seal.span || 0 }}</small>
+              <span class="merit-dots" aria-hidden="true">
+                <i v-for="mark in seal.marks || []" :key="mark.id" :class="{ on: mark.done }" />
+              </span>
+            </button>
+          </div>
+          <article class="merit-slip">
+            <svg class="merit-stamp big" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="2.4" />
+              <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1" />
+              <text x="32" y="39" text-anchor="middle">{{ String(meritFocus.name || '').slice(0, 1) }}</text>
+            </svg>
+            <h3>{{ meritFocus.name }}</h3>
+            <p class="lede">{{ meritFocus.open ? '已记下。不挂到名字上。' : '还没记下。' }}{{ meritFocus.need }}</p>
+            <p v-if="(meritFocus.span || 0) > 1" class="lede">做成一件就亮。细事 {{ meritFocus.got || 0 }}/{{ meritFocus.span }}。</p>
+            <div class="merit-bar" aria-hidden="true"><b :style="{ width: ((meritFocus.span ? (meritFocus.got || 0) / meritFocus.span : 0) * 100) + '%' }" /></div>
+            <ul class="merit-marks">
+              <li v-for="mark in meritFocus.marks || []" :key="mark.id" :class="{ on: mark.done }">
+                <i />
+                <span>{{ mark.name }}</span>
+                <small>{{ mark.done ? '已记' : '未记' }}</small>
+              </li>
+            </ul>
           </article>
         </div>
+        <p v-else class="empty">功绩还没从档案里回来。</p>
       </template>
 
       <template v-else-if="game.panel === 'trail'">

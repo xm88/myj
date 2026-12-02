@@ -25,22 +25,27 @@ var visitLines = []M{
 }
 
 // sealCatalog 功绩印。只在板上亮，不进称谓，也不进属性。
+// band 只给板分栏，不是新的地方。做成一件就亮，细事按件另记。
 var sealCatalog = []M{
-	{"id": "dew", "name": "露印", "need": "在翠叶森林采过露芽"},
-	{"id": "visit", "name": "登门印", "need": "把露芽留给过一位好友"},
-	{"id": "shore", "name": "岸边印", "need": "在星落镇或月光湖抛过竿"},
-	{"id": "path", "name": "路印", "need": "路谊往前走过一步"},
-	{"id": "wave", "name": "招呼印", "need": "跟旁边的人打过招呼"},
-	{"id": "idle", "name": "闲印", "need": "收下过一次「今日有闲」"},
-	{"id": "tea", "name": "茶印", "need": "在星落镇坐过一次茶席"},
-	{"id": "lane", "name": "巷印", "need": "在星落镇抚过琴、对过弈、喂过雀，或在檐下躲过雨"},
-	{"id": "yard", "name": "院印", "need": "在星落镇扫过阶、晾过巾、打过井水，或贴过墙笺"},
-	{"id": "niche", "name": "龛印", "need": "在星落镇上过香、摇过铃、供过果，或问过安"},
-	{"id": "bed", "name": "圃印", "need": "在星落镇培过土、插过枝、拂过叶，或问过圃"},
-	{"id": "hall", "name": "塾印", "need": "在星落镇研过墨、铺过纸、拂过案，或问过句"},
-	{"id": "stove", "name": "灶印", "need": "在星落镇添过柴、温过粥、拂过灶，或问过灶"},
-	{"id": "crib", "name": "槽印", "need": "在星落镇添过料、换过料、拂过槽，或问过槽"},
-	{"id": "mill", "name": "磨印", "need": "在星落镇推过磨、换过箩、拂过磨，或问过磨"},
+	{"id": "dew", "name": "露印", "need": "在翠叶森林采过露芽", "band": "门口"},
+	{"id": "visit", "name": "登门印", "need": "把露芽留给过一位好友", "band": "门口"},
+	{"id": "shore", "name": "岸边印", "need": "在星落镇或月光湖抛过竿", "band": "门口"},
+	{"id": "path", "name": "路印", "need": "路谊往前走过一步", "band": "门口"},
+	{"id": "wave", "name": "招呼印", "need": "跟旁边的人打过招呼", "band": "门口"},
+	{"id": "idle", "name": "闲印", "need": "收下过一次「今日有闲」", "band": "门口"},
+	{"id": "tea", "name": "茶印", "need": "在星落镇坐过一次茶席", "band": "镇上"},
+	{"id": "lane", "name": "巷印", "need": "在星落镇抚过琴、对过弈、喂过雀，或在檐下躲过雨", "band": "镇上"},
+	{"id": "yard", "name": "院印", "need": "在星落镇扫过阶、晾过巾、打过井水，或贴过墙笺", "band": "镇上"},
+	{"id": "niche", "name": "龛印", "need": "在星落镇上过香、摇过铃、供过果，或问过安", "band": "镇上"},
+	{"id": "bed", "name": "圃印", "need": "在星落镇培过土、插过枝、拂过叶，或问过圃", "band": "镇上"},
+	{"id": "hall", "name": "塾印", "need": "在星落镇研过墨、铺过纸、拂过案，或问过句", "band": "镇上"},
+	{"id": "stove", "name": "灶印", "need": "在星落镇添过柴、温过粥、拂过灶，或问过灶", "band": "镇上"},
+	{"id": "crib", "name": "槽印", "need": "在星落镇添过料、换过料、拂过槽，或问过槽", "band": "镇上"},
+	{"id": "mill", "name": "磨印", "need": "在星落镇推过磨、换过箩、拂过磨，或问过磨", "band": "镇上"},
+	{"id": "lamp", "name": "灯印", "need": "在月光湖放过一盏河灯", "band": "路上"},
+	{"id": "pin", "name": "书印", "need": "在世界地图上夹过一面书签", "band": "路上"},
+	{"id": "look", "name": "橱印", "need": "在衣橱记下过一套样子", "band": "衣橱"},
+	{"id": "friend", "name": "友印", "need": "和一位旅人成为过好友", "band": "好友"},
 }
 
 func visitLine(id string) M {
@@ -145,56 +150,151 @@ func (a *App) giveVisit(id, name, lineID string) {
 	a.notify(id)
 }
 
-func (a *App) sealOpen(id string, row M, sid string) bool {
+func meritMark(id, name string, done bool) M {
+	return M{"id": id, "name": name, "done": done}
+}
+
+// keepMerit 在 folio 里记一笔已经发生的事。已经有的不再写。不加金币。
+func (a *App) keepMerit(id, key string) {
+	if key != "pinKept" && key != "lookKept" && key != "friendKept" {
+		return
+	}
+	row := a.folioRow(id)
+	if truth(row[key]) {
+		return
+	}
+	row[key] = true
+	a.writeFolio(id, row)
+}
+
+func (a *App) acceptedAny(id string) bool {
+	return a.one("SELECT id FROM friends WHERE status='accepted' AND (from_id=? OR to_id=?)", id, id) != nil
+}
+
+// noteMerit 打开功绩时，把已经夹着、留着或结着的事记下。之后揭下、拿掉或散了也还在。
+func (a *App) noteMerit(id string) {
+	row := a.folioRow(id)
+	changed := false
+	if !truth(row["pinKept"]) && len(folioPins(row)) >= 1 {
+		row["pinKept"] = true
+		changed = true
+	}
+	if !truth(row["lookKept"]) && len(a.looksOf(id)) >= 1 {
+		row["lookKept"] = true
+		changed = true
+	}
+	if !truth(row["friendKept"]) && a.acceptedAny(id) {
+		row["friendKept"] = true
+		changed = true
+	}
+	if changed {
+		a.writeFolio(id, row)
+	}
+}
+
+// sealMarks 一枚印下面的细事。做成一件，印就亮；没做的仍留在板上。
+func (a *App) sealMarks(id string, row, folio M, sid string) []M {
 	switch sid {
 	case "dew":
-		return num(row["pinched"]) >= 1
+		return []M{meritMark("pinch", "采露", num(row["pinched"]) >= 1)}
 	case "visit":
-		return num(row["gifted"]) >= 1
+		return []M{meritMark("gift", "登门", num(row["gifted"]) >= 1)}
 	case "shore":
-		return num(a.player(id)["cast_at"]) > 0
+		return []M{meritMark("cast", "抛竿", num(a.player(id)["cast_at"]) > 0)}
 	case "path":
-		return truth(row["path"]) || a.trailBond(id) >= 1
+		return []M{meritMark("bond", "路谊", truth(row["path"]) || a.trailBond(id) >= 1)}
 	case "wave":
-		return truth(row["wave"])
+		return []M{meritMark("wave", "招呼", truth(row["wave"]))}
 	case "idle":
-		return truth(row["idle"])
+		return []M{meritMark("idle", "今日有闲", truth(row["idle"]))}
 	case "tea":
-		return num(a.folioRow(id)["teaN"]) >= 1
+		return []M{meritMark("tea", "茶席", num(folio["teaN"]) >= 1)}
 	case "lane":
-		folio := a.folioRow(id)
-		return num(folio["qinN"]) >= 1 || num(folio["boardN"]) >= 1 || num(folio["birdN"]) >= 1 || num(folio["eaveN"]) >= 1
+		return []M{
+			meritMark("qin", "抚琴", num(folio["qinN"]) >= 1),
+			meritMark("board", "对弈", num(folio["boardN"]) >= 1),
+			meritMark("bird", "喂雀", num(folio["birdN"]) >= 1),
+			meritMark("eave", "檐下躲雨", num(folio["eaveN"]) >= 1),
+		}
 	case "yard":
-		folio := a.folioRow(id)
-		return num(folio["sweepN"]) >= 1 || num(folio["clothN"]) >= 1 || num(folio["wellN"]) >= 1 || num(folio["slipN"]) >= 1
+		return []M{
+			meritMark("sweep", "扫阶", num(folio["sweepN"]) >= 1),
+			meritMark("cloth", "晾巾", num(folio["clothN"]) >= 1),
+			meritMark("well", "汲水", num(folio["wellN"]) >= 1),
+			meritMark("slip", "贴笺", num(folio["slipN"]) >= 1),
+		}
 	case "niche":
-		folio := a.folioRow(id)
-		return num(folio["scentN"]) >= 1 || num(folio["bellN"]) >= 1 || num(folio["offerN"]) >= 1 || num(folio["greetN"]) >= 1
+		return []M{
+			meritMark("scent", "上香", num(folio["scentN"]) >= 1),
+			meritMark("bell", "摇铃", num(folio["bellN"]) >= 1),
+			meritMark("offer", "供果", num(folio["offerN"]) >= 1),
+			meritMark("greet", "问安", num(folio["greetN"]) >= 1),
+		}
 	case "bed":
-		folio := a.folioRow(id)
-		return num(folio["soilN"]) >= 1 || num(folio["twigN"]) >= 1 || num(folio["leafN"]) >= 1 || num(folio["plotN"]) >= 1
+		return []M{
+			meritMark("soil", "培土", num(folio["soilN"]) >= 1),
+			meritMark("twig", "插枝", num(folio["twigN"]) >= 1),
+			meritMark("leaf", "拂叶", num(folio["leafN"]) >= 1),
+			meritMark("plot", "问圃", num(folio["plotN"]) >= 1),
+		}
 	case "hall":
-		folio := a.folioRow(id)
-		return num(folio["inkN"]) >= 1 || num(folio["sheetN"]) >= 1 || num(folio["deskN"]) >= 1 || num(folio["sayN"]) >= 1
+		return []M{
+			meritMark("ink", "研墨", num(folio["inkN"]) >= 1),
+			meritMark("sheet", "铺纸", num(folio["sheetN"]) >= 1),
+			meritMark("desk", "拂案", num(folio["deskN"]) >= 1),
+			meritMark("say", "问句", num(folio["sayN"]) >= 1),
+		}
 	case "stove":
-		folio := a.folioRow(id)
-		return num(folio["woodN"]) >= 1 || num(folio["bowlN"]) >= 1 || num(folio["sootN"]) >= 1 || num(folio["kinN"]) >= 1
+		return []M{
+			meritMark("wood", "添柴", num(folio["woodN"]) >= 1),
+			meritMark("bowl", "温粥", num(folio["bowlN"]) >= 1),
+			meritMark("soot", "拂灶", num(folio["sootN"]) >= 1),
+			meritMark("kin", "问灶", num(folio["kinN"]) >= 1),
+		}
 	case "crib":
-		folio := a.folioRow(id)
-		return num(folio["hayN"]) >= 1 || num(folio["mashN"]) >= 1 || num(folio["troughN"]) >= 1 || num(folio["oatN"]) >= 1
+		return []M{
+			meritMark("hay", "添料", num(folio["hayN"]) >= 1),
+			meritMark("mash", "换料", num(folio["mashN"]) >= 1),
+			meritMark("trough", "拂槽", num(folio["troughN"]) >= 1),
+			meritMark("oat", "问槽", num(folio["oatN"]) >= 1),
+		}
 	case "mill":
-		folio := a.folioRow(id)
-		return num(folio["grindN"]) >= 1 || num(folio["sieveN"]) >= 1 || num(folio["quernN"]) >= 1 || num(folio["millN"]) >= 1
+		return []M{
+			meritMark("grind", "推磨", num(folio["grindN"]) >= 1),
+			meritMark("sieve", "换箩", num(folio["sieveN"]) >= 1),
+			meritMark("quern", "拂磨", num(folio["quernN"]) >= 1),
+			meritMark("ask", "问磨", num(folio["millN"]) >= 1),
+		}
+	case "lamp":
+		return []M{meritMark("lamp", "放河灯", num(folio["lampN"]) >= 1)}
+	case "pin":
+		return []M{meritMark("pin", "地图书签", truth(folio["pinKept"]) || len(folioPins(folio)) >= 1)}
+	case "look":
+		return []M{meritMark("look", "衣橱", truth(folio["lookKept"]) || len(a.looksOf(id)) >= 1)}
+	case "friend":
+		return []M{meritMark("friend", "好友", truth(folio["friendKept"]) || a.acceptedAny(id))}
 	default:
-		return false
+		return []M{}
 	}
 }
 
 func (a *App) sealList(id string, row M) []M {
+	a.noteMerit(id)
+	folio := a.folioRow(id)
 	out := make([]M, 0, len(sealCatalog))
 	for _, seal := range sealCatalog {
 		sid := str(seal["id"])
-		out = append(out, M{"id": sid, "name": seal["name"], "need": seal["need"], "open": a.sealOpen(id, row, sid)})
+		marks := a.sealMarks(id, row, folio, sid)
+		got := 0.0
+		for _, mark := range marks {
+			if truth(mark["done"]) {
+				got++
+			}
+		}
+		out = append(out, M{
+			"id": sid, "name": seal["name"], "need": seal["need"], "band": seal["band"],
+			"open": got > 0, "marks": marks, "got": got, "span": float64(len(marks)),
+		})
 	}
 	return out
 }

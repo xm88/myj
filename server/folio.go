@@ -333,4 +333,5 @@ func (a *App) fillFolio(s M, id string) {
 	a.fillMill(s, id)
 	a.fillLoom(s, id)
 	a.fillKiln(s, id)
+	a.fillRidge(s, id)
 }

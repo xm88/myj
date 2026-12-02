@@ -377,6 +377,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.brushWheel(id)
 		case "/api/kiln":
 			a.askKiln(id, s("id"), s("name"))
+		case "/api/brew":
+			a.brewDose(id)
+		case "/api/pair":
+			a.pairNest(id, s("id"))
+		case "/api/anvil":
+			a.tapAnvil(id)
+		case "/api/gilt":
+			a.askGilt(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

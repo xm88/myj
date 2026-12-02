@@ -44,6 +44,10 @@ var sealCatalog = []M{
 	{"id": "mill", "name": "磨印", "need": "在星落镇推过磨、换过箩、拂过磨，或问过磨", "band": "镇上"},
 	{"id": "loom", "name": "绣印", "need": "在星落镇穿过针、换过样、拂过架，或问过绣", "band": "镇上"},
 	{"id": "kiln", "name": "窑印", "need": "在星落镇揉过坯、换过釉、拂过轮，或问过窑", "band": "镇上"},
+	{"id": "brew", "name": "药印", "need": "在星落镇炼过药", "band": "镇上"},
+	{"id": "pair", "name": "宠印", "need": "在星落镇合过宠", "band": "镇上"},
+	{"id": "anvil", "name": "造印", "need": "在星落镇打造过一下", "band": "镇上"},
+	{"id": "gilt", "name": "金印", "need": "在星落镇炼过金", "band": "镇上"},
 	{"id": "lamp", "name": "灯印", "need": "在月光湖放过一盏河灯", "band": "路上"},
 	{"id": "pin", "name": "书印", "need": "在世界地图上夹过一面书签", "band": "路上"},
 	{"id": "look", "name": "橱印", "need": "在衣橱记下过一套样子", "band": "衣橱"},
@@ -281,6 +285,14 @@ func (a *App) sealMarks(id string, row, folio M, sid string) []M {
 			meritMark("wheel", "拂轮", num(folio["wheelN"]) >= 1),
 			meritMark("ask", "问窑", num(folio["kilnN"]) >= 1),
 		}
+	case "brew":
+		return []M{meritMark("brew", "炼药", num(folio["brewN"]) >= 1)}
+	case "pair":
+		return []M{meritMark("pair", "合宠", num(folio["pairN"]) >= 1)}
+	case "anvil":
+		return []M{meritMark("anvil", "打造", num(folio["anvilN"]) >= 1)}
+	case "gilt":
+		return []M{meritMark("gilt", "炼金", num(folio["giltN"]) >= 1)}
 	case "lamp":
 		return []M{meritMark("lamp", "放河灯", num(folio["lampN"]) >= 1)}
 	case "pin":

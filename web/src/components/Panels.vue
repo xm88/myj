@@ -120,6 +120,7 @@ const titles: Record<string, string> = {
   mill: '磨坊',
   loom: '绣棚',
   kiln: '窑棚',
+  ridge: '北坪',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -187,6 +188,7 @@ const kicker = computed(() => {
     mill: '星落镇推一圈磨、换一箩、拂一下磨，或问一声磨',
     loom: '星落镇穿一根针、换一纹样、拂一下架，或问一声绣',
     kiln: '星落镇揉一下坯、换一层釉、拂一下轮，或问一声窑',
+    ridge: '星落镇北坪炼一下药、合一下宠、敲一下砧，或问一声金',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -416,6 +418,12 @@ const kilnPick = ref('still')
 const kilnWithPick = ref('share')
 const kilnName = ref('')
 const kilnMode = ref<'alone' | 'with'>('alone')
+const ridgeTab = ref<'brew' | 'pair' | 'anvil' | 'ask'>('brew')
+const pairPick = ref('beside')
+const giltPick = ref('still')
+const giltWithPick = ref('share')
+const giltName = ref('')
+const giltMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -563,6 +571,17 @@ const kilnLeft = computed(() => Math.max(0, Number(game.profile?.kiln?.ask?.unti
 const kilnReadyNow = computed(() => kilnLeft.value <= 0)
 const blankRows = computed(() => (game.profile?.kiln?.blank?.rows ?? []) as { name?: string }[])
 const glazeRows = computed(() => (game.profile?.kiln?.glaze?.rows ?? []) as { name?: string; glazeName?: string }[])
+const ridgePairs = computed(() => (game.profile?.ridge?.pair?.pairs ?? []) as { id: string; name: string; color?: string; text: string }[])
+const giltAloneLines = computed(() => (game.profile?.ridge?.ask?.alone ?? []) as { id: string; text: string }[])
+const giltWithLines = computed(() => (game.profile?.ridge?.ask?.with ?? []) as { id: string; text: string }[])
+const brewToday = computed(() => Boolean(game.profile?.ridge?.brew?.today))
+const pairToday = computed(() => Boolean(game.profile?.ridge?.pair?.today))
+const anvilLeft = computed(() => Math.max(0, Number(game.profile?.ridge?.anvil?.until || 0) - clock.value))
+const anvilReadyNow = computed(() => anvilLeft.value <= 0)
+const giltLeft = computed(() => Math.max(0, Number(game.profile?.ridge?.ask?.until || 0) - clock.value))
+const giltReadyNow = computed(() => giltLeft.value <= 0)
+const brewRows = computed(() => (game.profile?.ridge?.brew?.rows ?? []) as { name?: string }[])
+const nestRows = computed(() => (game.profile?.ridge?.pair?.rows ?? []) as { name?: string; pairName?: string; pet?: string }[])
 const soilRows = computed(() => (game.profile?.bed?.soil?.rows ?? []) as { name?: string }[])
 const twigRows = computed(() => (game.profile?.bed?.twig?.rows ?? []) as { name?: string; twigName?: string }[])
 
@@ -797,6 +816,27 @@ function askKiln() {
     return
   }
   void game.act('/api/kiln', { id: kilnPick.value })
+}
+
+function walkRidge(kind: 'brew' | 'pair' | 'anvil' | 'ask') {
+  const spot = game.profile?.ridge?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setPair() {
+  if (pairToday.value) return
+  void game.act('/api/pair', { id: pairPick.value })
+}
+
+function askGilt() {
+  if (!giltReadyNow.value) return
+  if (giltMode.value === 'with') {
+    if (!giltName.value.trim()) return
+    void game.act('/api/gilt', { id: giltWithPick.value, name: giltName.value.trim() })
+    return
+  }
+  void game.act('/api/gilt', { id: giltPick.value })
 }
 
 function askStove() {
@@ -2761,6 +2801,121 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKiln('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!kilnReadyNow || !onTownLane || (kilnMode === 'with' && !kilnName.trim())" @click="askKiln">问窑</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'ridge'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: ridgeTab === 'brew' }" @click="ridgeTab = 'brew'">炼药</button>
+          <button type="button" :class="{ on: ridgeTab === 'pair' }" @click="ridgeTab = 'pair'">合宠</button>
+          <button type="button" :class="{ on: ridgeTab === 'anvil' }" @click="ridgeTab = 'anvil'">打造</button>
+          <button type="button" :class="{ on: ridgeTab === 'ask' }" @click="ridgeTab = 'ask'">炼金</button>
+        </div>
+        <template v-if="ridgeTab === 'brew'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M28 24 H60 L54 48 H34 Z" fill="#c4d2a4" stroke="#4d5a32" stroke-width="2" />
+              <path d="M40 24 V14 H48 V24" stroke="#6b4423" stroke-width="2" />
+              <circle cx="36" cy="16" r="2" fill="#e7f0d4" />
+              <circle cx="52" cy="12" r="2" fill="#e7f0d4" />
+            </svg>
+            <div>
+              <h3>碾一下</h3>
+              <p class="lede">一天一次，人要站在星落镇北坪的药臼上。药不进背包，也不算合剂，不涨料理熟练。</p>
+              <p class="lede">坪上现在 {{ game.profile?.ridge?.brew?.count || 0 }}/{{ game.profile?.ridge?.brew?.cap || 6 }} 处。{{ brewToday ? '今天已经炼过了。' : '今天还可以碾一下。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkRidge('brew')">走到药臼</button>
+            <button type="button" class="btn lantern" :disabled="brewToday || !onTownLane" @click="game.act('/api/brew')">炼药</button>
+          </div>
+          <p v-if="!brewRows.length" class="empty">药臼这会儿还是空的。</p>
+          <div v-for="(row, index) in brewRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 炼过</small></span>
+          </div>
+        </template>
+        <template v-else-if="ridgeTab === 'pair'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="36" cy="40" rx="14" ry="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="2" />
+              <ellipse cx="54" cy="40" rx="14" ry="8" fill="#d2a15a" stroke="#6b4423" stroke-width="2" />
+              <circle cx="32" cy="28" r="6" fill="#f4ead4" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="56" cy="28" r="6" fill="#f4ead4" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>合一下</h3>
+              <p class="lede">只在星落镇北坪的宠窝。三样都是现成的，不能自己写。带着的宠物会记在窝上。根骨不动，合灵也不读这里。</p>
+              <p class="lede">坪上现在 {{ game.profile?.ridge?.pair?.count || 0 }}/{{ game.profile?.ridge?.pair?.cap || 6 }} 处。{{ pairToday ? '今天已经合过了。' : '今天还可以合一下。' }}{{ game.profile?.ridge?.pair?.pet ? ' 上次记下的是' + game.profile.ridge.pair.pet + '。' : '' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="pair in ridgePairs" :key="pair.id" class="item" :class="{ on: pairPick === pair.id }">
+            <span><i class="swatch" :style="{ background: pair.color || '#e7c9a8' }" />{{ pair.name }}<small> · {{ pair.text }}</small></span>
+            <button type="button" class="btn light" @click="pairPick = pair.id">选这样</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkRidge('pair')">走到宠窝</button>
+            <button type="button" class="btn lantern" :disabled="pairToday || !onTownLane" @click="setPair">合上</button>
+          </div>
+          <p v-if="!nestRows.length" class="empty">宠窝这会儿还是空的。</p>
+          <div v-for="(nest, index) in nestRows" :key="index" class="item">
+            <span>{{ nest.name || '旅人' }}<small> · {{ nest.pairName || '窝' }}{{ nest.pet ? ' · ' + nest.pet : '' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="ridgeTab === 'anvil'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 40 H70" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M26 40 V24 H62 V40" fill="#8a7a68" stroke="#3a2412" stroke-width="2" />
+              <path d="M34 24 V16 H54 V24" fill="#c4a882" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>敲一下</h3>
+              <p class="lede">只在星落镇北坪的砧台。不进背包，不涨制造熟练，也不算打造任务，更不淬炼。敲完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ anvilReadyNow ? '砧歇好了。' : '砧还没歇，再等 ' + Math.ceil(anvilLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkRidge('anvil')">走到砧台</button>
+            <button type="button" class="btn lantern" :disabled="!anvilReadyNow || !onTownLane" @click="game.act('/api/anvil')">打造</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M34 18 H54 L50 46 H38 Z" fill="#c4a882" stroke="#6b4423" stroke-width="2" />
+              <path d="M40 18 C40 8 48 8 48 18" fill="none" stroke="#e2b15a" stroke-width="2" />
+              <circle cx="30" cy="22" r="5" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="58" cy="22" r="5" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.3" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北坪的问位。可以自己问这屑，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进窑棚。{{ giltReadyNow ? '可以问。' : '金还没问完，再等 ' + Math.ceil(giltLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: giltMode === 'alone' }" @click="giltMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: giltMode === 'with' }" @click="giltMode = 'with'">请好友</button>
+          </div>
+          <template v-if="giltMode === 'alone'">
+            <div v-for="line in giltAloneLines" :key="line.id" class="item" :class="{ on: giltPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="giltPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="giltName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in giltWithLines" :key="line.id" class="item" :class="{ on: giltWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="giltWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkRidge('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!giltReadyNow || !onTownLane || (giltMode === 'with' && !giltName.trim())" @click="askGilt">炼金</button>
           </div>
         </template>
       </template>

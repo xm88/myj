@@ -265,6 +265,7 @@ const panels = [
   ['mill', '磨坊'],
   ['loom', '绣棚'],
   ['kiln', '窑棚'],
+  ['ridge', '北坪'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -541,6 +542,7 @@ const cribLabel = computed(() => (game.profile?.crib?.hay?.today ? '槽棚' : '�
 const millLabel = computed(() => (game.profile?.mill?.grind?.today ? '磨坊' : '推磨'))
 const loomLabel = computed(() => (game.profile?.loom?.needle?.today ? '绣棚' : '穿针'))
 const kilnLabel = computed(() => (game.profile?.kiln?.blank?.today ? '窑棚' : '揉坯'))
+const ridgeLabel = computed(() => (game.profile?.ridge?.brew?.today ? '北坪' : '炼药'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -649,6 +651,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'mill' }" @click="toggle('mill')">{{ millLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'loom' }" @click="toggle('loom')">{{ loomLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'kiln' }" @click="toggle('kiln')">{{ kilnLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'ridge' }" @click="toggle('ridge')">{{ ridgeLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -785,6 +788,7 @@ onBeforeUnmount(() => {
         <p>星落镇东北的磨坊可以推一圈磨，换一箩现成的荞箩、稷箩或黍箩，拂一下磨台，或问一声磨。可以自己问，也可以请已经在镇上的好友。粉和箩都不进背包，也不是粥，更不改坐骑预览。系统开了「减少动态效果」时，粉屑、箩的摆动、粉尘和问磨的靠身都停住，磨、箩、粉和字还在。</p>
         <p>星落镇东南的绣棚可以穿一根针，换一纹现成的云纹、回纹或菱纹，拂一下绣架，或问一声绣。可以自己问，也可以请已经在镇上的好友。线和纹都不进背包，也不是巾，更不进衣橱。贴笺仍在东南屋西墙，问句仍在东南屋北面。系统开了「减少动态效果」时，线光、纹的移动、线屑和问绣的倾身都停住，针、纹、架和字还在。</p>
         <p>星落镇西南的窑棚可以揉一下坯，换一层现成的青釉、灰釉或柿釉，拂一下轮台，或问一声窑。可以自己问，也可以请已经在镇上的好友。坯和釉都不进背包，也不是土，也不是柴，更不进衣橱。南灶仍在石阶东边，绣棚仍在东南屋外侧。系统开了「减少动态效果」时，坯的鼓起、釉的移动、泥屑和问窑的扶身都停住，坯、釉、轮和字还在。</p>
+        <p>星落镇广场北边的北坪可以碾一下药，合一下现成的并坐、同食或歇爪，敲一下砧，或问一声金。可以自己问，也可以请已经在镇上的好友。药不进背包，也不算合剂。带着的宠物会记在窝上，根骨不动，合灵也不读这里。敲砧不涨制造熟练，也不算打造任务。问金不加金币。龛前、磨坊、晾巾和广场喂雀仍在原来的地方。系统开了「减少动态效果」时，药气、窝的摆动、铁屑和问金的抬身都停住，药、窝、砧和字还在。</p>
         <p>下面一排还有任务、图鉴、道具、灵兽、公会、坐骑和遗迹门槛。图鉴里是旅迹、遇见过的异兽、契约过的灵兽，以及踏过的地方。聊天分当前、世界、队伍、公会，传闻和系统只看不发。点别的旅人「交谈」，会在当前频道叫他。</p>
       </section>
       </Transition>

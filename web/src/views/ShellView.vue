@@ -270,6 +270,7 @@ const panels = [
   ['kite', '鸢场'],
   ['star', '星台'],
   ['wine', '酒肆'],
+  ['fan', '扇庄'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -551,6 +552,7 @@ const schoolLabel = computed(() => (game.profile?.school?.seat?.done ? '师席' 
 const kiteLabel = computed(() => (game.profile?.kite?.lift?.today ? '鸢场' : '起鸢'))
 const starLabel = computed(() => (game.profile?.star?.gaze?.today ? '星台' : '望星'))
 const wineLabel = computed(() => (game.profile?.wine?.warm?.today ? '酒肆' : '温酒'))
+const fanLabel = computed(() => (game.profile?.fan?.spread?.today ? '扇庄' : '开扇'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -664,6 +666,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'kite' }" @click="toggle('kite')">{{ kiteLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'star' }" @click="toggle('star')">{{ starLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'wine' }" @click="toggle('wine')">{{ wineLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'fan' }" @click="toggle('fan')">{{ fanLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -804,6 +807,7 @@ onBeforeUnmount(() => {
         <p>星落镇北屋北边的鸢场可以起一只鸢，换一面现成的燕鸢、蝶鸢或鹤鸢，收一下线，或问一声鸢。可以自己问，也可以请已经在镇上的好友。鸢不进背包，也不是河灯，不在月光湖。收线不抛竿。北屋南檐仍是躲雨的地方，师席仍在东北屋北边。系统开了「减少动态效果」时，鸢不飘，线不收，人也不仰，鸢、面、轴和字还在。</p>
         <p>星落镇东北屋东侧的星台可以望一会儿星，换一张现成的疏星、弦月或河鼓，拂一下石台，或问一声星。可以自己问，也可以请已经在镇上的好友。图不进背包，也不进衣橱。拂台不扫阶。记星仍是师门技能，师席仍在东北屋北边。系统开了「减少动态效果」时，星不闪，图不移，台尘不扬，人也不仰，星、图、台和字还在。</p>
         <p>星落镇北屋西侧的酒肆可以温一杯酒，换一只现成的陶杯、竹杯或瓷杯，拂一下酒桌，或问一声酒。可以自己问，也可以请已经在镇上的好友。酒和杯都不进背包，也不进衣橱。温酒不是温粥。拂桌不扫阶。茶席仍是原来那一张。系统开了「减少动态效果」时，酒气不升，杯不移，桌尘不扬，人也不倾，酒、杯、桌和字还在。</p>
+        <p>星落镇东北屋西侧的扇庄可以开一面扇，换一面现成的竹扇、蒲扇或折扇，拂一下扇台，或问一声扇。可以自己问，也可以请已经在镇上的好友。扇和面都不进背包，也不进衣橱。开扇不是起鸢。拂扇不扫阶。师席仍在东北屋北边，星台仍在东北屋东侧。系统开了「减少动态效果」时，扇不摇，面不移，扇尘不扬，人也不侧，扇、面、台和字还在。</p>
         <p>下面一排还有任务、图鉴、道具、灵兽、公会、坐骑和遗迹门槛。图鉴里是旅迹、遇见过的异兽、契约过的灵兽，以及踏过的地方。聊天分当前、世界、队伍、公会，传闻和系统只看不发。点别的旅人「交谈」，会在当前频道叫他。</p>
       </section>
       </Transition>

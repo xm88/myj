@@ -125,6 +125,7 @@ const titles: Record<string, string> = {
   kite: '鸢场',
   star: '星台',
   wine: '酒肆',
+  fan: '扇庄',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -197,6 +198,7 @@ const kicker = computed(() => {
     kite: '星落镇北屋北边起一只鸢、换一面、收一下线，或问一声鸢',
     star: '星落镇东北屋东侧望一会儿星、换一张图、拂一下台，或问一声星',
     wine: '星落镇北屋西侧温一杯酒、换一只杯、拂一下桌，或问一声酒',
+    fan: '星落镇东北屋西侧开一面扇、换一面、拂一下扇，或问一声扇',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -453,6 +455,12 @@ const winePick = ref('still')
 const wineWithPick = ref('share')
 const wineName = ref('')
 const wineMode = ref<'alone' | 'with'>('alone')
+const fanTab = ref<'spread' | 'vane' | 'swish' | 'ask'>('spread')
+const vanePick = ref('bamboo')
+const fanPick = ref('still')
+const fanWithPick = ref('share')
+const fanName = ref('')
+const fanMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -1002,6 +1010,39 @@ function askWine() {
     return
   }
   void game.act('/api/wine', { id: winePick.value })
+}
+
+const fanVaneRows = computed(() => (game.profile?.fan?.vane?.vanes ?? []) as { id: string; name: string; color?: string; text: string }[])
+const fanAloneLines = computed(() => (game.profile?.fan?.ask?.alone ?? []) as { id: string; text: string }[])
+const fanWithLines = computed(() => (game.profile?.fan?.ask?.with ?? []) as { id: string; text: string }[])
+const spreadToday = computed(() => Boolean(game.profile?.fan?.spread?.today))
+const vaneToday = computed(() => Boolean(game.profile?.fan?.vane?.today))
+const swishLeft = computed(() => Math.max(0, Number(game.profile?.fan?.swish?.until || 0) - clock.value))
+const swishReadyNow = computed(() => swishLeft.value <= 0)
+const fanLeft = computed(() => Math.max(0, Number(game.profile?.fan?.ask?.until || 0) - clock.value))
+const fanReadyNow = computed(() => fanLeft.value <= 0)
+const spreadRows = computed(() => (game.profile?.fan?.spread?.rows ?? []) as { name?: string }[])
+const shownVanes = computed(() => (game.profile?.fan?.vane?.rows ?? []) as { name?: string; vaneName?: string }[])
+
+function walkFan(kind: 'spread' | 'vane' | 'swish' | 'ask') {
+  const spot = game.profile?.fan?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setFanVane() {
+  if (vaneToday.value) return
+  void game.act('/api/vane', { id: vanePick.value })
+}
+
+function askFan() {
+  if (!fanReadyNow.value) return
+  if (fanMode.value === 'with') {
+    if (!fanName.value.trim()) return
+    void game.act('/api/fan', { id: fanWithPick.value, name: fanName.value.trim() })
+    return
+  }
+  void game.act('/api/fan', { id: fanPick.value })
 }
 
 function askStove() {
@@ -3501,6 +3542,119 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkWine('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!wineReadyNow || !onTownLane || (wineMode === 'with' && !wineName.trim())" @click="askWine">问酒</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'fan'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: fanTab === 'spread' }" @click="fanTab = 'spread'">开扇</button>
+          <button type="button" :class="{ on: fanTab === 'vane' }" @click="fanTab = 'vane'">换面</button>
+          <button type="button" :class="{ on: fanTab === 'swish' }" @click="fanTab = 'swish'">拂扇</button>
+          <button type="button" :class="{ on: fanTab === 'ask' }" @click="fanTab = 'ask'">问扇</button>
+        </div>
+        <template v-if="fanTab === 'spread'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 52 V28" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M44 28 C28 18 22 30 28 40 C34 28 40 24 44 28 C48 24 54 28 60 40 C66 30 60 18 44 28" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="44" cy="28" r="2" fill="#c4513a" />
+            </svg>
+            <div>
+              <h3>开一面</h3>
+              <p class="lede">一天一次，人要站在星落镇东北屋西侧的扇架上。扇不进背包，也不涨采集熟练。起鸢仍在北屋北边。</p>
+              <p class="lede">架上现在 {{ game.profile?.fan?.spread?.count || 0 }}/{{ game.profile?.fan?.spread?.cap || 6 }} 处。{{ spreadToday ? '今天已经开过了。' : '今天还可以开一面。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFan('spread')">走到扇架</button>
+            <button type="button" class="btn lantern" :disabled="spreadToday || !onTownLane" @click="game.act('/api/spread')">开扇</button>
+          </div>
+          <p v-if="!spreadRows.length" class="empty">扇架上这会儿还是空的。</p>
+          <div v-for="(row, index) in spreadRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 开过</small></span>
+          </div>
+        </template>
+        <template v-else-if="fanTab === 'vane'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 46 C18 22 34 18 34 46" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M38 46 C38 20 54 16 54 46" fill="#e2c48a" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M58 48 L66 22 L74 48 Z" fill="#efe2c4" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>换一面</h3>
+              <p class="lede">只在星落镇东北屋西侧的面案。三面都是现成的，不能自己写。不进背包，也不进衣橱。换鸢仍在鸢场。</p>
+              <p class="lede">案上现在 {{ game.profile?.fan?.vane?.count || 0 }}/{{ game.profile?.fan?.vane?.cap || 6 }} 面。{{ vaneToday ? '今天已经换过了。' : '今天还可以换一面。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="vane in fanVaneRows" :key="vane.id" class="item" :class="{ on: vanePick === vane.id }">
+            <span><i class="swatch" :style="{ background: vane.color || '#d7e2c4' }" />{{ vane.name }}<small> · {{ vane.text }}</small></span>
+            <button type="button" class="btn light" @click="vanePick = vane.id">选这面</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFan('vane')">走到面案</button>
+            <button type="button" class="btn lantern" :disabled="vaneToday || !onTownLane" @click="setFanVane">换上</button>
+          </div>
+          <p v-if="!shownVanes.length" class="empty">面案上这会儿还是空的。</p>
+          <div v-for="(vane, index) in shownVanes" :key="index" class="item">
+            <span>{{ vane.name || '旅人' }}<small> · {{ vane.vaneName || '扇' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="fanTab === 'swish'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 42 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M44 42 V24" stroke="#6b4423" stroke-width="2" />
+              <path d="M44 24 C32 16 28 28 34 34 C40 26 44 22 44 24 C44 22 48 26 54 34 C60 28 56 16 44 24" fill="#efe2c4" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇东北屋西侧的扇台。不扫阶，不拂案，也不拂台，也不拂桌。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ swishReadyNow ? '扇歇好了。' : '扇还没拂完，再等 ' + Math.ceil(swishLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFan('swish')">走到扇台</button>
+            <button type="button" class="btn lantern" :disabled="!swishReadyNow || !onTownLane" @click="game.act('/api/swish')">拂扇</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M44 18 V34" stroke="#6b4423" stroke-width="1.6" />
+              <path d="M44 18 C36 12 32 20 36 26 C40 20 44 16 44 18 C44 16 48 20 52 26 C56 20 52 12 44 18" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.2" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇东北屋西侧的问位。可以自己问这扇，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ fanReadyNow ? '可以问。' : '扇还没问完，再等 ' + Math.ceil(fanLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: fanMode === 'alone' }" @click="fanMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: fanMode === 'with' }" @click="fanMode = 'with'">请好友</button>
+          </div>
+          <template v-if="fanMode === 'alone'">
+            <div v-for="line in fanAloneLines" :key="line.id" class="item" :class="{ on: fanPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="fanPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="fanName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in fanWithLines" :key="line.id" class="item" :class="{ on: fanWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="fanWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFan('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!fanReadyNow || !onTownLane || (fanMode === 'with' && !fanName.trim())" @click="askFan">问扇</button>
           </div>
         </template>
       </template>

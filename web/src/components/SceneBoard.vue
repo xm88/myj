@@ -251,6 +251,10 @@ const selfSpread = computed(() => String(game.snap?.self?.spread || ''))
 const selfVane = computed(() => String(game.snap?.self?.vane || ''))
 const selfSwish = computed(() => String(game.snap?.self?.swish || ''))
 const selfFan = computed(() => String(game.snap?.self?.fan || ''))
+const selfArrange = computed(() => String(game.snap?.self?.arrange || ''))
+const selfBloom = computed(() => String(game.snap?.self?.bloom || ''))
+const selfVase = computed(() => String(game.snap?.self?.vase || ''))
+const selfFlora = computed(() => String(game.snap?.self?.flora || ''))
 const townBirds = computed(() => {
   if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
   const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
@@ -280,8 +284,8 @@ function stepPorch() {
   game.go(pin.x, pin.y)
 }
 function townMarks(key: string) {
-  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string; glazeName: string; pairName: string; drillName: string; faceName: string; chartName: string; mugName: string }[]
-  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string; glazeName?: string; pairName?: string; faceName?: string; chartName?: string; mugName?: string }[]
+  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string; glazeName: string; pairName: string; drillName: string; faceName: string; chartName: string; mugName: string; bloomName: string }[]
+  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string; glazeName?: string; pairName?: string; faceName?: string; chartName?: string; mugName?: string; bloomName?: string }[]
   return rows.map((row, index) => {
     const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
     return {
@@ -306,6 +310,7 @@ function townMarks(key: string) {
       faceName: String(row.faceName || ''),
       chartName: String(row.chartName || ''),
       mugName: String(row.mugName || ''),
+      bloomName: String(row.bloomName || ''),
     }
   })
 }
@@ -951,6 +956,49 @@ function stepFan(pin: { kind: string; near: boolean; x: number; y: number }) {
     return
   }
   void game.act('/api/fan', { id: 'still' })
+}
+const floraArranges = computed(() => townMarks('arranges'))
+const floraBlooms = computed(() => townMarks('blooms'))
+const floraPins = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { kind: string; label: string; title: string; x: number; y: number; wx: number; wy: number; near: boolean }[]
+  const flora = game.profile?.flora
+  if (!flora) return []
+  const specs = [
+    { kind: 'arrange', label: '插', title: '花铺花架', spot: flora.arrange?.spot },
+    { kind: 'bloom', label: '花', title: '花铺花案', spot: flora.bloom?.spot },
+    { kind: 'vase', label: '瓶', title: '花铺瓶台', spot: flora.vase?.spot },
+    { kind: 'ask', label: '问', title: '花铺问位', spot: flora.ask?.spot },
+  ]
+  return specs.flatMap((spec) => {
+    const spot = spec.spot as { x?: number; y?: number; near?: number } | undefined
+    if (!spot) return []
+    const x = Number(spot.x) || 0
+    const y = Number(spot.y) || 0
+    const world = worldOf(mapId.value, x, y)
+    const dx = Number(self.value.x) - x
+    const dy = Number(self.value.y) - y
+    return [{ kind: spec.kind, label: spec.label, title: spec.title, x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(spot.near || 32) }]
+  })
+})
+const floraDeck = computed(() => floraPins.value.find((pin) => pin.kind === 'vase') || null)
+function stepFlora(pin: { kind: string; near: boolean; x: number; y: number }) {
+  if (!pin.near) {
+    game.go(pin.x, pin.y)
+    return
+  }
+  if (pin.kind === 'arrange') {
+    void game.act('/api/arrange')
+    return
+  }
+  if (pin.kind === 'bloom') {
+    void game.act('/api/bloom', { id: 'orchid' })
+    return
+  }
+  if (pin.kind === 'vase') {
+    void game.act('/api/vase')
+    return
+  }
+  void game.act('/api/flora', { id: 'still' })
 }
 function bedPin(mark: { wx: number; wy: number }, index: number) {
   return {
@@ -1630,6 +1678,24 @@ const floats = computed(() => {
     <button v-for="pin in fanPins" :key="pin.kind" type="button" class="yard-mark fan-mark" :class="'fan-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepFan(pin)">
       <i v-if="pin.kind === 'swish'" class="fan-dust" aria-hidden="true" /><i v-if="pin.kind === 'swish'" class="fan-dust" aria-hidden="true" />{{ pin.label }}
     </button>
+    <div v-if="floraDeck" class="flora-deck" :style="pinWorld(floraDeck.wx, floraDeck.wy)" title="花铺">
+      <svg viewBox="0 0 64 48" aria-hidden="true">
+        <path d="M20 40 H44 V30 H20 Z" fill="#c4a484" stroke="#6b4423" stroke-width="1.5" />
+        <path d="M32 30 V18" stroke="#6b4423" stroke-width="1.6" />
+        <circle cx="32" cy="14" r="6" fill="#e7a0c4" stroke="#6b4423" stroke-width="1.3" />
+        <circle cx="24" cy="18" r="4" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.2" />
+        <circle cx="40" cy="18" r="4" fill="#e2c48a" stroke="#6b4423" stroke-width="1.2" />
+      </svg>
+    </div>
+    <div v-for="(arrange, index) in floraArranges" :key="arrange.key" class="flora-arrange" :style="bedPin(arrange, index)" :title="(arrange.name || '旅人') + '插过'">
+      <b /><i class="flora-sway" /><i class="flora-sway" />
+    </div>
+    <div v-for="(bloom, index) in floraBlooms" :key="bloom.key" class="flora-bloom" :style="bedPin(bloom, index)" :title="(bloom.name || '旅人') + '的' + (bloom.bloomName || '花')">
+      <b :style="{ background: bloom.color || '#e7a0c4' }" />
+    </div>
+    <button v-for="pin in floraPins" :key="pin.kind" type="button" class="yard-mark flora-mark" :class="'flora-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepFlora(pin)">
+      <i v-if="pin.kind === 'vase'" class="flora-dust" aria-hidden="true" /><i v-if="pin.kind === 'vase'" class="flora-dust" aria-hidden="true" />{{ pin.label }}
+    </button>
     <button v-for="pin in nichePins" :key="pin.kind" type="button" class="yard-mark niche-mark" :class="'niche-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepNiche(pin)">
       <svg v-if="pin.kind === 'bell'" class="niche-bell" viewBox="0 0 24 28" aria-hidden="true">
         <path d="M12 2 V6" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
@@ -1779,11 +1845,17 @@ const floats = computed(() => {
         <span v-if="selfSwish" class="emote-bubble">{{ selfSwish }}</span>
         <span v-if="selfFan" class="emote-bubble">{{ selfFan }}</span>
       </span>
+      <span v-if="selfArrange || selfBloom || selfVase || selfFlora" class="flora-marks">
+        <span v-if="selfArrange" class="emote-bubble">{{ selfArrange }}</span>
+        <span v-if="selfBloom" class="emote-bubble">{{ selfBloom }}</span>
+        <span v-if="selfVase" class="emote-bubble">{{ selfVase }}</span>
+        <span v-if="selfFlora" class="emote-bubble">{{ selfFlora }}</span>
+      </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
-      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇' }">
+      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇', 'flora-lean': selfFlora === '问' }">
         <MountGlyph v-if="mountId" :id="mountId" />
         <ActorFigure :look="selfLook" :facing="facing" :step="walking" />
       </span>
@@ -1915,13 +1987,19 @@ const floats = computed(() => {
         <span v-if="spot.swish" class="emote-bubble">{{ spot.swish }}</span>
         <span v-if="spot.fan" class="emote-bubble">{{ spot.fan }}</span>
       </span>
+      <span v-if="spot.arrange || spot.bloom || spot.vase || spot.flora" class="flora-marks">
+        <span v-if="spot.arrange" class="emote-bubble">{{ spot.arrange }}</span>
+        <span v-if="spot.bloom" class="emote-bubble">{{ spot.bloom }}</span>
+        <span v-if="spot.vase" class="emote-bubble">{{ spot.vase }}</span>
+        <span v-if="spot.flora" class="emote-bubble">{{ spot.flora }}</span>
+      </span>
       <span v-if="spot.wood || spot.bowl || spot.soot || spot.kin" class="stove-marks">
         <span v-if="spot.wood" class="emote-bubble">{{ spot.wood }}</span>
         <span v-if="spot.bowl" class="emote-bubble">{{ spot.bowl }}</span>
         <span v-if="spot.soot" class="emote-bubble">{{ spot.soot }}</span>
         <span v-if="spot.kin" class="emote-bubble">{{ spot.kin }}</span>
       </span>
-      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇' }">
+      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇', 'flora-lean': spot.flora === '问' }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />
       </span>

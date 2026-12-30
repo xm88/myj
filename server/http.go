@@ -423,6 +423,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.swishFan(id)
 		case "/api/fan":
 			a.askFan(id, s("id"), s("name"))
+		case "/api/arrange":
+			a.arrangeFlora(id)
+		case "/api/bloom":
+			a.setBloom(id, s("id"))
+		case "/api/vase":
+			a.wipeVase(id)
+		case "/api/flora":
+			a.askFlora(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

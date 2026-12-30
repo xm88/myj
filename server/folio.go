@@ -339,4 +339,5 @@ func (a *App) fillFolio(s M, id string) {
 	a.fillStar(s, id)
 	a.fillWine(s, id)
 	a.fillFan(s, id)
+	a.fillFlora(s, id)
 }

@@ -126,6 +126,7 @@ const titles: Record<string, string> = {
   star: '星台',
   wine: '酒肆',
   fan: '扇庄',
+  flora: '花铺',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -461,6 +462,12 @@ const fanPick = ref('still')
 const fanWithPick = ref('share')
 const fanName = ref('')
 const fanMode = ref<'alone' | 'with'>('alone')
+const floraTab = ref<'arrange' | 'bloom' | 'vase' | 'ask'>('arrange')
+const bloomPick = ref('orchid')
+const floraPick = ref('still')
+const floraWithPick = ref('share')
+const floraName = ref('')
+const floraMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -1043,6 +1050,41 @@ function askFan() {
     return
   }
   void game.act('/api/fan', { id: fanPick.value })
+}
+
+const floraBloomRows = computed(() => (game.profile?.flora?.bloom?.blooms ?? []) as { id: string; name: string; color?: string; text: string }[])
+const floraAloneLines = computed(() => (game.profile?.flora?.ask?.alone ?? []) as { id: string; text: string }[])
+const floraWithLines = computed(() => (game.profile?.flora?.ask?.with ?? []) as { id: string; text: string }[])
+const arrangeToday = computed(() => Boolean(game.profile?.flora?.arrange?.today))
+const bloomToday = computed(() => Boolean(game.profile?.flora?.bloom?.today))
+const arrangeFull = computed(() => Number(game.profile?.flora?.arrange?.count || 0) >= Number(game.profile?.flora?.arrange?.cap || 6))
+const bloomFull = computed(() => Number(game.profile?.flora?.bloom?.count || 0) >= Number(game.profile?.flora?.bloom?.cap || 6))
+const vaseLeft = computed(() => Math.max(0, Number(game.profile?.flora?.vase?.until || 0) - clock.value))
+const vaseReadyNow = computed(() => vaseLeft.value <= 0)
+const floraLeft = computed(() => Math.max(0, Number(game.profile?.flora?.ask?.until || 0) - clock.value))
+const floraReadyNow = computed(() => floraLeft.value <= 0)
+const arrangeRows = computed(() => (game.profile?.flora?.arrange?.rows ?? []) as { name?: string }[])
+const shownBlooms = computed(() => (game.profile?.flora?.bloom?.rows ?? []) as { name?: string; bloomName?: string }[])
+
+function walkFlora(kind: 'arrange' | 'bloom' | 'vase' | 'ask') {
+  const spot = game.profile?.flora?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setFloraBloom() {
+  if (bloomToday.value || bloomFull.value) return
+  void game.act('/api/bloom', { id: bloomPick.value })
+}
+
+function askFlora() {
+  if (!floraReadyNow.value) return
+  if (floraMode.value === 'with') {
+    if (!floraName.value.trim()) return
+    void game.act('/api/flora', { id: floraWithPick.value, name: floraName.value.trim() })
+    return
+  }
+  void game.act('/api/flora', { id: floraPick.value })
 }
 
 function askStove() {
@@ -3655,6 +3697,122 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFan('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!fanReadyNow || !onTownLane || (fanMode === 'with' && !fanName.trim())" @click="askFan">问扇</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'flora'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: floraTab === 'arrange' }" @click="floraTab = 'arrange'">插花</button>
+          <button type="button" :class="{ on: floraTab === 'bloom' }" @click="floraTab = 'bloom'">换花</button>
+          <button type="button" :class="{ on: floraTab === 'vase' }" @click="floraTab = 'vase'">拂瓶</button>
+          <button type="button" :class="{ on: floraTab === 'ask' }" @click="floraTab = 'ask'">问花</button>
+        </div>
+        <template v-if="floraTab === 'arrange'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 54 V30" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M36 54 H52 V46 H36 Z" fill="#c4a484" stroke="#6b4423" stroke-width="1.2" />
+              <circle cx="44" cy="24" r="7" fill="#e7a0c4" stroke="#6b4423" stroke-width="1.2" />
+              <circle cx="36" cy="28" r="5" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.1" />
+              <circle cx="52" cy="28" r="5" fill="#e2c48a" stroke="#6b4423" stroke-width="1.1" />
+            </svg>
+            <div>
+              <h3>插一瓶</h3>
+              <p class="lede">一天一次，人要站在星落镇北屋东侧的花架上。花不进背包，也不涨采集熟练。插枝仍在西圃。</p>
+              <p class="lede">架上现在 {{ game.profile?.flora?.arrange?.count || 0 }}/{{ game.profile?.flora?.arrange?.cap || 6 }} 处。{{ arrangeToday ? '今天已经插过了。' : arrangeFull ? '架上已经满了，等下一天。' : '今天还可以插一瓶。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFlora('arrange')">走到花架</button>
+            <button type="button" class="btn lantern" :disabled="arrangeToday || arrangeFull || !onTownLane" @click="game.act('/api/arrange')">插花</button>
+          </div>
+          <p v-if="!arrangeRows.length" class="empty">花架上这会儿还是空的。</p>
+          <div v-for="(row, index) in arrangeRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 插过</small></span>
+          </div>
+        </template>
+        <template v-else-if="floraTab === 'bloom'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="24" cy="34" r="8" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="44" cy="30" r="8" fill="#e2c48a" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="64" cy="34" r="8" fill="#e7a0c4" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M24 42 V52 M44 38 V52 M64 42 V52" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>换一枝</h3>
+              <p class="lede">只在星落镇北屋东侧的花案。三枝都是现成的，不能自己写。不进背包，也不进衣橱。插枝仍在西圃。</p>
+              <p class="lede">案上现在 {{ game.profile?.flora?.bloom?.count || 0 }}/{{ game.profile?.flora?.bloom?.cap || 6 }} 枝。{{ bloomToday ? '今天已经换过了。' : bloomFull ? '案上已经满了，等下一天。' : '今天还可以换一枝。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="bloom in floraBloomRows" :key="bloom.id" class="item" :class="{ on: bloomPick === bloom.id }">
+            <span><i class="swatch" :style="{ background: bloom.color || '#d7e2c4' }" />{{ bloom.name }}<small> · {{ bloom.text }}</small></span>
+            <button type="button" class="btn light" @click="bloomPick = bloom.id">选这枝</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFlora('bloom')">走到花案</button>
+            <button type="button" class="btn lantern" :disabled="bloomToday || bloomFull || !onTownLane" @click="setFloraBloom">换上</button>
+          </div>
+          <p v-if="!shownBlooms.length" class="empty">花案上这会儿还是空的。</p>
+          <div v-for="(bloom, index) in shownBlooms" :key="index" class="item">
+            <span>{{ bloom.name || '旅人' }}<small> · {{ bloom.bloomName || '花' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="floraTab === 'vase'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 44 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M36 44 V30 H52 V44" fill="#c4a484" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="44" cy="22" r="6" fill="#e7a0c4" stroke="#6b4423" stroke-width="1.2" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇北屋东侧的瓶台。不扫阶，不拂案，也不拂扇。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ vaseReadyNow ? '瓶歇好了。' : '瓶还没拂完，再等 ' + Math.ceil(vaseLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFlora('vase')">走到瓶台</button>
+            <button type="button" class="btn lantern" :disabled="!vaseReadyNow || !onTownLane" @click="game.act('/api/vase')">拂瓶</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="44" cy="20" r="6" fill="#e7a0c4" stroke="#6b4423" stroke-width="1.2" />
+              <path d="M44 26 V36" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北屋东侧的问位。可以自己问这花，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ floraReadyNow ? '可以问。' : '花还没问完，再等 ' + Math.ceil(floraLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: floraMode === 'alone' }" @click="floraMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: floraMode === 'with' }" @click="floraMode = 'with'">请好友</button>
+          </div>
+          <template v-if="floraMode === 'alone'">
+            <div v-for="line in floraAloneLines" :key="line.id" class="item" :class="{ on: floraPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="floraPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="floraName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in floraWithLines" :key="line.id" class="item" :class="{ on: floraWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="floraWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFlora('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!floraReadyNow || !onTownLane || (floraMode === 'with' && !floraName.trim())" @click="askFlora">问花</button>
           </div>
         </template>
       </template>

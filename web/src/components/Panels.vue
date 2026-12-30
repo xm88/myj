@@ -123,6 +123,7 @@ const titles: Record<string, string> = {
   ridge: '北坪',
   school: '师席',
   kite: '鸢场',
+  star: '星台',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -193,6 +194,7 @@ const kicker = computed(() => {
     ridge: '星落镇北坪炼一下药、合一下宠、敲一下砧，或问一声金',
     school: '星落镇东北屋北边拜一次师、记一门技能，或领一件镇上已有的小事',
     kite: '星落镇北屋北边起一只鸢、换一面、收一下线，或问一声鸢',
+    star: '星落镇东北屋东侧望一会儿星、换一张图、拂一下台，或问一声星',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -437,6 +439,12 @@ const kitePick = ref('still')
 const kiteWithPick = ref('share')
 const kiteName = ref('')
 const kiteMode = ref<'alone' | 'with'>('alone')
+const starTab = ref<'gaze' | 'chart' | 'wipe' | 'ask'>('gaze')
+const chartPick = ref('sparse')
+const starPick = ref('still')
+const starWithPick = ref('share')
+const starName = ref('')
+const starMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -920,6 +928,39 @@ function askKite() {
     return
   }
   void game.act('/api/kite', { id: kitePick.value })
+}
+
+const starChartRows = computed(() => (game.profile?.star?.chart?.charts ?? []) as { id: string; name: string; color?: string; text: string }[])
+const starAloneLines = computed(() => (game.profile?.star?.ask?.alone ?? []) as { id: string; text: string }[])
+const starWithLines = computed(() => (game.profile?.star?.ask?.with ?? []) as { id: string; text: string }[])
+const gazeToday = computed(() => Boolean(game.profile?.star?.gaze?.today))
+const chartToday = computed(() => Boolean(game.profile?.star?.chart?.today))
+const wipeLeft = computed(() => Math.max(0, Number(game.profile?.star?.wipe?.until || 0) - clock.value))
+const wipeReadyNow = computed(() => wipeLeft.value <= 0)
+const starLeft = computed(() => Math.max(0, Number(game.profile?.star?.ask?.until || 0) - clock.value))
+const starReadyNow = computed(() => starLeft.value <= 0)
+const gazeRows = computed(() => (game.profile?.star?.gaze?.rows ?? []) as { name?: string }[])
+const shownCharts = computed(() => (game.profile?.star?.chart?.rows ?? []) as { name?: string; chartName?: string }[])
+
+function walkStar(kind: 'gaze' | 'chart' | 'wipe' | 'ask') {
+  const spot = game.profile?.star?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setStarChart() {
+  if (chartToday.value) return
+  void game.act('/api/chart', { id: chartPick.value })
+}
+
+function askStar() {
+  if (!starReadyNow.value) return
+  if (starMode.value === 'with') {
+    if (!starName.value.trim()) return
+    void game.act('/api/star', { id: starWithPick.value, name: starName.value.trim() })
+    return
+  }
+  void game.act('/api/star', { id: starPick.value })
 }
 
 function askStove() {
@@ -3190,6 +3231,121 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKite('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!kiteReadyNow || !onTownLane || (kiteMode === 'with' && !kiteName.trim())" @click="askKite">问鸢</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'star'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: starTab === 'gaze' }" @click="starTab = 'gaze'">望星</button>
+          <button type="button" :class="{ on: starTab === 'chart' }" @click="starTab = 'chart'">换图</button>
+          <button type="button" :class="{ on: starTab === 'wipe' }" @click="starTab = 'wipe'">拂台</button>
+          <button type="button" :class="{ on: starTab === 'ask' }" @click="starTab = 'ask'">问星</button>
+        </div>
+        <template v-if="starTab === 'gaze'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 48 H70" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M28 48 V28 H60 V48" fill="#efe2c4" stroke="#6b4423" stroke-width="1.6" />
+              <circle cx="36" cy="18" r="1.6" fill="#e2b15a" />
+              <circle cx="50" cy="14" r="1.4" fill="#d7e4f2" />
+              <circle cx="58" cy="22" r="1.2" fill="#e2b15a" />
+            </svg>
+            <div>
+              <h3>望一会儿</h3>
+              <p class="lede">一天一次，人要站在星落镇东北屋东侧的望台上。星不进背包，也不涨采集熟练。记星仍是师门技能。</p>
+              <p class="lede">台上现在 {{ game.profile?.star?.gaze?.count || 0 }}/{{ game.profile?.star?.gaze?.cap || 6 }} 处。{{ gazeToday ? '今天已经望过了。' : '今天还可以望一会儿。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStar('gaze')">走到望台</button>
+            <button type="button" class="btn lantern" :disabled="gazeToday || !onTownLane" @click="game.act('/api/gaze')">望星</button>
+          </div>
+          <p v-if="!gazeRows.length" class="empty">望台上这会儿还是空的。</p>
+          <div v-for="(row, index) in gazeRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 望过</small></span>
+          </div>
+        </template>
+        <template v-else-if="starTab === 'chart'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 18 H40 V46 H16 Z" fill="#d7e4f2" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M44 16 H68 V44 H44 Z" fill="#efe2c4" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M28 22 H56 V50 H28 Z" fill="#e7d7c4" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>换一张</h3>
+              <p class="lede">只在星落镇东北屋东侧的图架。三张都是现成的，不能自己写。不进背包，也不进衣橱。</p>
+              <p class="lede">架上现在 {{ game.profile?.star?.chart?.count || 0 }}/{{ game.profile?.star?.chart?.cap || 6 }} 张。{{ chartToday ? '今天已经换过了。' : '今天还可以换一张。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="chart in starChartRows" :key="chart.id" class="item" :class="{ on: chartPick === chart.id }">
+            <span><i class="swatch" :style="{ background: chart.color || '#d7e4f2' }" />{{ chart.name }}<small> · {{ chart.text }}</small></span>
+            <button type="button" class="btn light" @click="chartPick = chart.id">选这张</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStar('chart')">走到图架</button>
+            <button type="button" class="btn lantern" :disabled="chartToday || !onTownLane" @click="setStarChart">换上</button>
+          </div>
+          <p v-if="!shownCharts.length" class="empty">图架上这会儿还是空的。</p>
+          <div v-for="(chart, index) in shownCharts" :key="index" class="item">
+            <span>{{ chart.name || '旅人' }}<small> · {{ chart.chartName || '图' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="starTab === 'wipe'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M20 44 H68" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M28 44 V30 H60 V44" fill="#efe2c4" stroke="#6b4423" stroke-width="1.6" />
+              <path d="M34 24 H54" stroke="#c4513a" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇东北屋东侧的石台。不扫阶，不拂案。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ wipeReadyNow ? '台歇好了。' : '台还没拂完，再等 ' + Math.ceil(wipeLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStar('wipe')">走到石台</button>
+            <button type="button" class="btn lantern" :disabled="!wipeReadyNow || !onTownLane" @click="game.act('/api/wipe')">拂台</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="44" cy="18" r="2" fill="#e2b15a" />
+              <path d="M36 40 H28 M52 40 H60" stroke="#c4513a" stroke-width="1.2" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇东北屋东侧的问位。可以自己问这星，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ starReadyNow ? '可以问。' : '星还没问完，再等 ' + Math.ceil(starLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: starMode === 'alone' }" @click="starMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: starMode === 'with' }" @click="starMode = 'with'">请好友</button>
+          </div>
+          <template v-if="starMode === 'alone'">
+            <div v-for="line in starAloneLines" :key="line.id" class="item" :class="{ on: starPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="starPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="starName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in starWithLines" :key="line.id" class="item" :class="{ on: starWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="starWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStar('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!starReadyNow || !onTownLane || (starMode === 'with' && !starName.trim())" @click="askStar">问星</button>
           </div>
         </template>
       </template>

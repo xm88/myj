@@ -391,6 +391,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.practiceDrill(id, s("id"))
 		case "/api/errand":
 			a.runErrand(id, s("id"), s("act"))
+		case "/api/lift":
+			a.raiseLift(id)
+		case "/api/face":
+			a.setFace(id, s("id"))
+		case "/api/reel":
+			a.windReel(id)
+		case "/api/kite":
+			a.askKite(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

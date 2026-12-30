@@ -335,4 +335,5 @@ func (a *App) fillFolio(s M, id string) {
 	a.fillKiln(s, id)
 	a.fillRidge(s, id)
 	a.fillSchool(s, id)
+	a.fillKite(s, id)
 }

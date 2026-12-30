@@ -17,7 +17,7 @@ func TestLoomLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.4.1" || str(cfg["version"]) != "0.4.1" || len(objects(cfg["veils"])) != len(veilCatalog) {
+	if str(health["version"]) != "0.4.2" || str(cfg["version"]) != "0.4.2" || len(objects(cfg["veils"])) != len(veilCatalog) {
 		t.Fatalf("version health=%v config=%v veils=%v", health["version"], cfg["version"], cfg["veils"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)
@@ -38,7 +38,7 @@ func TestLoomLeavesTheOldRules(t *testing.T) {
 	if len(seals) != len(sealCatalog) {
 		t.Fatalf("seals %d", len(seals))
 	}
-	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "school", "lamp", "pin", "look", "friend"}
+	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "school", "kite", "lamp", "pin", "look", "friend"}
 	got := map[string]bool{}
 	for i, row := range seals {
 		got[str(row["id"])] = true

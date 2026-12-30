@@ -399,6 +399,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.windReel(id)
 		case "/api/kite":
 			a.askKite(id, s("id"), s("name"))
+		case "/api/gaze":
+			a.lookGaze(id)
+		case "/api/chart":
+			a.setChart(id, s("id"))
+		case "/api/wipe":
+			a.wipeTerrace(id)
+		case "/api/star":
+			a.askStar(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

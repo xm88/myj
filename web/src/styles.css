@@ -4082,3 +4082,75 @@ button.item { width: 100%; text-align: left; color: inherit; }
   .ride.star-look { animation: none !important; transform: none !important; }
   .star-deck, .star-gaze, .star-chart, .star-mark, .star-marks { visibility: visible; opacity: 1; }
 }
+.wine-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 300px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.wine-marks .emote-bubble { position: static; transform: none; }
+.wine-deck {
+  position: absolute;
+  z-index: 2;
+  width: 64px;
+  height: 48px;
+  margin: -40px 0 0 -32px;
+  pointer-events: none;
+}
+.wine-deck svg { display: block; width: 64px; height: 48px; }
+.wine-mark { overflow: visible; }
+.wine-warm, .wine-mug {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.wine-warm b, .wine-mug b {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 3px auto 0;
+  background: #c4a484;
+  border: 1px solid #6b4423;
+  border-radius: 2px 2px 4px 4px;
+}
+.wine-steam {
+  position: absolute;
+  left: 4px;
+  top: -4px;
+  width: 3px;
+  height: 6px;
+  background: #efe2c4;
+  animation: wine-steam 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.wine-steam:last-child { left: 10px; animation-delay: 0.4s; }
+@keyframes wine-steam { 50% { transform: translateY(-3px); opacity: 0.3; } }
+.wine-mug b { animation: wine-shift 2.4s ease-in-out infinite; }
+@keyframes wine-shift { 50% { transform: translateX(2px); } }
+.wine-dust {
+  position: absolute;
+  left: 4px;
+  top: -8px;
+  width: 3px;
+  height: 3px;
+  background: #c4b49a;
+  animation: wine-dust 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.wine-dust:last-child { left: 12px; animation-delay: 0.35s; }
+@keyframes wine-dust { 50% { transform: translateY(-4px); opacity: 0.35; } }
+.ride.wine-sip { animation: wine-sip 800ms ease-in-out 1; transform-origin: 50% 100%; }
+@keyframes wine-sip { 40% { transform: translateY(1px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wine-steam { display: none !important; }
+  .wine-mug b { animation: none !important; transform: none !important; }
+  .wine-dust { display: none !important; }
+  .ride.wine-sip { animation: none !important; transform: none !important; }
+  .wine-deck, .wine-warm, .wine-mug, .wine-mark, .wine-marks { visibility: visible; opacity: 1; }
+}

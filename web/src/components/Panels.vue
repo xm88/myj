@@ -124,6 +124,7 @@ const titles: Record<string, string> = {
   school: '师席',
   kite: '鸢场',
   star: '星台',
+  wine: '酒肆',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -195,6 +196,7 @@ const kicker = computed(() => {
     school: '星落镇东北屋北边拜一次师、记一门技能，或领一件镇上已有的小事',
     kite: '星落镇北屋北边起一只鸢、换一面、收一下线，或问一声鸢',
     star: '星落镇东北屋东侧望一会儿星、换一张图、拂一下台，或问一声星',
+    wine: '星落镇北屋西侧温一杯酒、换一只杯、拂一下桌，或问一声酒',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -445,6 +447,12 @@ const starPick = ref('still')
 const starWithPick = ref('share')
 const starName = ref('')
 const starMode = ref<'alone' | 'with'>('alone')
+const wineTab = ref<'warm' | 'mug' | 'slab' | 'ask'>('warm')
+const mugPick = ref('clay')
+const winePick = ref('still')
+const wineWithPick = ref('share')
+const wineName = ref('')
+const wineMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -961,6 +969,39 @@ function askStar() {
     return
   }
   void game.act('/api/star', { id: starPick.value })
+}
+
+const wineMugRows = computed(() => (game.profile?.wine?.mug?.mugs ?? []) as { id: string; name: string; color?: string; text: string }[])
+const wineAloneLines = computed(() => (game.profile?.wine?.ask?.alone ?? []) as { id: string; text: string }[])
+const wineWithLines = computed(() => (game.profile?.wine?.ask?.with ?? []) as { id: string; text: string }[])
+const warmToday = computed(() => Boolean(game.profile?.wine?.warm?.today))
+const mugToday = computed(() => Boolean(game.profile?.wine?.mug?.today))
+const slabLeft = computed(() => Math.max(0, Number(game.profile?.wine?.slab?.until || 0) - clock.value))
+const slabReadyNow = computed(() => slabLeft.value <= 0)
+const wineLeft = computed(() => Math.max(0, Number(game.profile?.wine?.ask?.until || 0) - clock.value))
+const wineReadyNow = computed(() => wineLeft.value <= 0)
+const warmRows = computed(() => (game.profile?.wine?.warm?.rows ?? []) as { name?: string }[])
+const shownMugs = computed(() => (game.profile?.wine?.mug?.rows ?? []) as { name?: string; mugName?: string }[])
+
+function walkWine(kind: 'warm' | 'mug' | 'slab' | 'ask') {
+  const spot = game.profile?.wine?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setWineMug() {
+  if (mugToday.value) return
+  void game.act('/api/mug', { id: mugPick.value })
+}
+
+function askWine() {
+  if (!wineReadyNow.value) return
+  if (wineMode.value === 'with') {
+    if (!wineName.value.trim()) return
+    void game.act('/api/wine', { id: wineWithPick.value, name: wineName.value.trim() })
+    return
+  }
+  void game.act('/api/wine', { id: winePick.value })
 }
 
 function askStove() {
@@ -3346,6 +3387,120 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkStar('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!starReadyNow || !onTownLane || (starMode === 'with' && !starName.trim())" @click="askStar">问星</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'wine'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: wineTab === 'warm' }" @click="wineTab = 'warm'">温酒</button>
+          <button type="button" :class="{ on: wineTab === 'mug' }" @click="wineTab = 'mug'">换杯</button>
+          <button type="button" :class="{ on: wineTab === 'slab' }" @click="wineTab = 'slab'">拂桌</button>
+          <button type="button" :class="{ on: wineTab === 'ask' }" @click="wineTab = 'ask'">问酒</button>
+        </div>
+        <template v-if="wineTab === 'warm'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M22 50 H66" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M30 50 V28 H58 V50" fill="#c4a484" stroke="#6b4423" stroke-width="1.6" />
+              <path d="M36 28 C36 18 52 18 52 28" fill="none" stroke="#c4513a" stroke-width="1.4" />
+              <circle cx="44" cy="16" r="2" fill="#e2b15a" />
+            </svg>
+            <div>
+              <h3>温一杯</h3>
+              <p class="lede">一天一次，人要站在星落镇北屋西侧的酒炉上。酒不进背包，也不涨采集熟练。温粥仍在南灶。</p>
+              <p class="lede">炉上现在 {{ game.profile?.wine?.warm?.count || 0 }}/{{ game.profile?.wine?.warm?.cap || 6 }} 处。{{ warmToday ? '今天已经温过了。' : '今天还可以温一杯。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkWine('warm')">走到酒炉</button>
+            <button type="button" class="btn lantern" :disabled="warmToday || !onTownLane" @click="game.act('/api/warm')">温酒</button>
+          </div>
+          <p v-if="!warmRows.length" class="empty">酒炉上这会儿还是空的。</p>
+          <div v-for="(row, index) in warmRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 温过</small></span>
+          </div>
+        </template>
+        <template v-else-if="wineTab === 'mug'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M18 22 H34 V46 H18 Z" fill="#c4a484" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M38 20 H54 V44 H38 Z" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M58 24 H74 V48 H58 Z" fill="#e8eef2" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>换一只</h3>
+              <p class="lede">只在星落镇北屋西侧的杯架。三只都是现成的，不能自己写。不进背包，也不进衣橱。茶席仍是原来那一张。</p>
+              <p class="lede">架上现在 {{ game.profile?.wine?.mug?.count || 0 }}/{{ game.profile?.wine?.mug?.cap || 6 }} 只。{{ mugToday ? '今天已经换过了。' : '今天还可以换一只。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="mug in wineMugRows" :key="mug.id" class="item" :class="{ on: mugPick === mug.id }">
+            <span><i class="swatch" :style="{ background: mug.color || '#c4a484' }" />{{ mug.name }}<small> · {{ mug.text }}</small></span>
+            <button type="button" class="btn light" @click="mugPick = mug.id">选这只</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkWine('mug')">走到杯架</button>
+            <button type="button" class="btn lantern" :disabled="mugToday || !onTownLane" @click="setWineMug">换上</button>
+          </div>
+          <p v-if="!shownMugs.length" class="empty">杯架上这会儿还是空的。</p>
+          <div v-for="(mug, index) in shownMugs" :key="index" class="item">
+            <span>{{ mug.name || '旅人' }}<small> · {{ mug.mugName || '杯' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="wineTab === 'slab'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 42 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M24 42 V28 H64 V42" fill="#efe2c4" stroke="#6b4423" stroke-width="1.6" />
+              <path d="M34 22 H54" stroke="#c4513a" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇北屋西侧的酒桌。不扫阶，不拂案，也不拂台。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ slabReadyNow ? '桌歇好了。' : '桌还没拂完，再等 ' + Math.ceil(slabLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkWine('slab')">走到酒桌</button>
+            <button type="button" class="btn lantern" :disabled="!slabReadyNow || !onTownLane" @click="game.act('/api/slab')">拂桌</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M40 22 H48 V34 H40 Z" fill="#c4a484" stroke="#6b4423" stroke-width="1.2" />
+              <path d="M36 40 H28 M52 40 H60" stroke="#c4513a" stroke-width="1.2" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北屋西侧的问位。可以自己问这酒，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ wineReadyNow ? '可以问。' : '酒还没问完，再等 ' + Math.ceil(wineLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: wineMode === 'alone' }" @click="wineMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: wineMode === 'with' }" @click="wineMode = 'with'">请好友</button>
+          </div>
+          <template v-if="wineMode === 'alone'">
+            <div v-for="line in wineAloneLines" :key="line.id" class="item" :class="{ on: winePick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="winePick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="wineName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in wineWithLines" :key="line.id" class="item" :class="{ on: wineWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="wineWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkWine('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!wineReadyNow || !onTownLane || (wineMode === 'with' && !wineName.trim())" @click="askWine">问酒</button>
           </div>
         </template>
       </template>

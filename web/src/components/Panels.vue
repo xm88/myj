@@ -127,6 +127,7 @@ const titles: Record<string, string> = {
   wine: '酒肆',
   fan: '扇庄',
   flora: '花铺',
+  parasol: '伞铺',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -200,6 +201,8 @@ const kicker = computed(() => {
     star: '星落镇东北屋东侧望一会儿星、换一张图、拂一下台，或问一声星',
     wine: '星落镇北屋西侧温一杯酒、换一只杯、拂一下桌，或问一声酒',
     fan: '星落镇东北屋西侧开一面扇、换一面、拂一下扇，或问一声扇',
+    flora: '星落镇北屋东侧插一瓶花、换一枝、拂一下瓶，或问一声花',
+    parasol: '星落镇北屋北边西头撑一把伞、换一把、拂一下伞，或问一声伞',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -468,6 +471,12 @@ const floraPick = ref('still')
 const floraWithPick = ref('share')
 const floraName = ref('')
 const floraMode = ref<'alone' | 'with'>('alone')
+const parasolTab = ref<'hoist' | 'canopy' | 'whisk' | 'ask'>('hoist')
+const canopyPick = ref('oil')
+const parasolPick = ref('still')
+const parasolWithPick = ref('share')
+const parasolName = ref('')
+const parasolMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -1085,6 +1094,41 @@ function askFlora() {
     return
   }
   void game.act('/api/flora', { id: floraPick.value })
+}
+
+const parasolCanopyRows = computed(() => (game.profile?.parasol?.canopy?.canopies ?? []) as { id: string; name: string; color?: string; text: string }[])
+const parasolAloneLines = computed(() => (game.profile?.parasol?.ask?.alone ?? []) as { id: string; text: string }[])
+const parasolWithLines = computed(() => (game.profile?.parasol?.ask?.with ?? []) as { id: string; text: string }[])
+const hoistToday = computed(() => Boolean(game.profile?.parasol?.hoist?.today))
+const canopyToday = computed(() => Boolean(game.profile?.parasol?.canopy?.today))
+const hoistFull = computed(() => Number(game.profile?.parasol?.hoist?.count || 0) >= Number(game.profile?.parasol?.hoist?.cap || 6))
+const canopyFull = computed(() => Number(game.profile?.parasol?.canopy?.count || 0) >= Number(game.profile?.parasol?.canopy?.cap || 6))
+const whiskLeft = computed(() => Math.max(0, Number(game.profile?.parasol?.whisk?.until || 0) - clock.value))
+const whiskReadyNow = computed(() => whiskLeft.value <= 0)
+const parasolLeft = computed(() => Math.max(0, Number(game.profile?.parasol?.ask?.until || 0) - clock.value))
+const parasolReadyNow = computed(() => parasolLeft.value <= 0)
+const hoistRows = computed(() => (game.profile?.parasol?.hoist?.rows ?? []) as { name?: string }[])
+const shownCanopies = computed(() => (game.profile?.parasol?.canopy?.rows ?? []) as { name?: string; canopyName?: string }[])
+
+function walkParasol(kind: 'hoist' | 'canopy' | 'whisk' | 'ask') {
+  const spot = game.profile?.parasol?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setParasolCanopy() {
+  if (canopyToday.value || canopyFull.value) return
+  void game.act('/api/canopy', { id: canopyPick.value })
+}
+
+function askParasol() {
+  if (!parasolReadyNow.value) return
+  if (parasolMode.value === 'with') {
+    if (!parasolName.value.trim()) return
+    void game.act('/api/parasol', { id: parasolWithPick.value, name: parasolName.value.trim() })
+    return
+  }
+  void game.act('/api/parasol', { id: parasolPick.value })
 }
 
 function askStove() {
@@ -3813,6 +3857,120 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkFlora('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!floraReadyNow || !onTownLane || (floraMode === 'with' && !floraName.trim())" @click="askFlora">问花</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'parasol'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: parasolTab === 'hoist' }" @click="parasolTab = 'hoist'">撑伞</button>
+          <button type="button" :class="{ on: parasolTab === 'canopy' }" @click="parasolTab = 'canopy'">换伞</button>
+          <button type="button" :class="{ on: parasolTab === 'whisk' }" @click="parasolTab = 'whisk'">拂伞</button>
+          <button type="button" :class="{ on: parasolTab === 'ask' }" @click="parasolTab = 'ask'">问伞</button>
+        </div>
+        <template v-if="parasolTab === 'hoist'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M44 54 V30" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
+              <path d="M22 32 Q44 12 66 32" fill="#8fb8c9" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M44 30 V22" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>撑一把</h3>
+              <p class="lede">一天一次，人要站在星落镇北屋北边西头的伞架上。伞不进背包，也不涨采集熟练。起鸢仍在北屋北边靠东。</p>
+              <p class="lede">架上现在 {{ game.profile?.parasol?.hoist?.count || 0 }}/{{ game.profile?.parasol?.hoist?.cap || 6 }} 处。{{ hoistToday ? '今天已经撑过了。' : hoistFull ? '架上已经满了，等下一天。' : '今天还可以撑一把。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkParasol('hoist')">走到伞架</button>
+            <button type="button" class="btn lantern" :disabled="hoistToday || hoistFull || !onTownLane" @click="game.act('/api/hoist')">撑伞</button>
+          </div>
+          <p v-if="!hoistRows.length" class="empty">伞架上这会儿还是空的。</p>
+          <div v-for="(row, index) in hoistRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 撑过</small></span>
+          </div>
+        </template>
+        <template v-else-if="parasolTab === 'canopy'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 36 Q28 20 40 36" fill="#c4a484" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M36 34 Q48 16 60 34" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M52 38 Q64 22 76 38" fill="#8fb8c9" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M28 36 V50 M48 34 V50 M64 38 V50" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>换一把</h3>
+              <p class="lede">只在星落镇北屋北边西头的伞案。三把都是现成的，不能自己写。不进背包，也不进衣橱。起鸢仍在北屋北边靠东。</p>
+              <p class="lede">案上现在 {{ game.profile?.parasol?.canopy?.count || 0 }}/{{ game.profile?.parasol?.canopy?.cap || 6 }} 把。{{ canopyToday ? '今天已经换过了。' : canopyFull ? '案上已经满了，等下一天。' : '今天还可以换一把。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="canopy in parasolCanopyRows" :key="canopy.id" class="item" :class="{ on: canopyPick === canopy.id }">
+            <span><i class="swatch" :style="{ background: canopy.color || '#8fb8c9' }" />{{ canopy.name }}<small> · {{ canopy.text }}</small></span>
+            <button type="button" class="btn light" @click="canopyPick = canopy.id">选这把</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkParasol('canopy')">走到伞案</button>
+            <button type="button" class="btn lantern" :disabled="canopyToday || canopyFull || !onTownLane" @click="setParasolCanopy">换上</button>
+          </div>
+          <p v-if="!shownCanopies.length" class="empty">伞案上这会儿还是空的。</p>
+          <div v-for="(canopy, index) in shownCanopies" :key="index" class="item">
+            <span>{{ canopy.name || '旅人' }}<small> · {{ canopy.canopyName || '伞' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="parasolTab === 'whisk'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 44 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M32 28 Q44 16 56 28" fill="#8fb8c9" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M44 28 V44" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇北屋北边西头的伞台。不扫阶，不拂瓶，也不拂扇。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ whiskReadyNow ? '伞歇好了。' : '伞还没拂完，再等 ' + Math.ceil(whiskLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkParasol('whisk')">走到伞台</button>
+            <button type="button" class="btn lantern" :disabled="!whiskReadyNow || !onTownLane" @click="game.act('/api/whisk')">拂伞</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M32 22 Q44 10 56 22" fill="#8fb8c9" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M44 22 V34" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北屋北边西头的问位。可以自己问这伞，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ parasolReadyNow ? '可以问。' : '伞还没问完，再等 ' + Math.ceil(parasolLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: parasolMode === 'alone' }" @click="parasolMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: parasolMode === 'with' }" @click="parasolMode = 'with'">请好友</button>
+          </div>
+          <template v-if="parasolMode === 'alone'">
+            <div v-for="line in parasolAloneLines" :key="line.id" class="item" :class="{ on: parasolPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="parasolPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="parasolName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in parasolWithLines" :key="line.id" class="item" :class="{ on: parasolWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="parasolWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkParasol('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!parasolReadyNow || !onTownLane || (parasolMode === 'with' && !parasolName.trim())" @click="askParasol">问伞</button>
           </div>
         </template>
       </template>

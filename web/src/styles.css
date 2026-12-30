@@ -4300,3 +4300,76 @@ button.item { width: 100%; text-align: left; color: inherit; }
   .ride.flora-lean { animation: none !important; transform: none !important; }
   .flora-deck, .flora-arrange, .flora-bloom, .flora-mark, .flora-marks { visibility: visible; opacity: 1; }
 }
+.parasol-marks {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: calc(100% + 300px);
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.parasol-marks .emote-bubble { position: static; transform: none; }
+.parasol-deck {
+  position: absolute;
+  z-index: 2;
+  width: 64px;
+  height: 48px;
+  margin: -40px 0 0 -32px;
+  pointer-events: none;
+}
+.parasol-deck svg { display: block; width: 64px; height: 48px; }
+.parasol-mark { overflow: visible; }
+.parasol-hoist, .parasol-canopy {
+  position: absolute;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.parasol-hoist b, .parasol-canopy b {
+  display: block;
+  width: 12px;
+  height: 8px;
+  margin: 4px auto 0;
+  background: #8fb8c9;
+  border: 1px solid #6b4423;
+  border-radius: 10px 10px 2px 2px;
+}
+.parasol-sway {
+  position: absolute;
+  left: 5px;
+  top: -3px;
+  width: 6px;
+  height: 8px;
+  background: #d7e2c4;
+  border-radius: 6px 6px 1px 1px;
+  animation: parasol-sway 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.parasol-sway:last-child { left: 9px; animation-delay: 0.35s; }
+@keyframes parasol-sway { 50% { transform: rotate(8deg); opacity: 0.55; } }
+.parasol-canopy b { animation: parasol-shift 2.4s ease-in-out infinite; }
+@keyframes parasol-shift { 50% { transform: translateX(2px); } }
+.parasol-dust {
+  position: absolute;
+  left: 4px;
+  top: -8px;
+  width: 3px;
+  height: 3px;
+  background: #c4b49a;
+  animation: parasol-dust 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.parasol-dust:last-child { left: 12px; animation-delay: 0.35s; }
+@keyframes parasol-dust { 50% { transform: translateY(-4px); opacity: 0.35; } }
+.ride.parasol-tilt { animation: parasol-tilt 800ms ease-in-out 1; transform-origin: 50% 100%; }
+@keyframes parasol-tilt { 40% { transform: translateY(1px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .parasol-sway { display: none !important; }
+  .parasol-canopy b { animation: none !important; transform: none !important; }
+  .parasol-dust { display: none !important; }
+  .ride.parasol-tilt { animation: none !important; transform: none !important; }
+  .parasol-deck, .parasol-hoist, .parasol-canopy, .parasol-mark, .parasol-marks { visibility: visible; opacity: 1; }
+}

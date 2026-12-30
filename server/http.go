@@ -415,6 +415,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.wipeSlab(id)
 		case "/api/wine":
 			a.askWine(id, s("id"), s("name"))
+		case "/api/spread":
+			a.openFan(id)
+		case "/api/vane":
+			a.setVane(id, s("id"))
+		case "/api/swish":
+			a.swishFan(id)
+		case "/api/fan":
+			a.askFan(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

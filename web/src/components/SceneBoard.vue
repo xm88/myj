@@ -247,6 +247,10 @@ const selfWarm = computed(() => String(game.snap?.self?.warm || ''))
 const selfMug = computed(() => String(game.snap?.self?.mug || ''))
 const selfSlab = computed(() => String(game.snap?.self?.slab || ''))
 const selfWine = computed(() => String(game.snap?.self?.wine || ''))
+const selfSpread = computed(() => String(game.snap?.self?.spread || ''))
+const selfVane = computed(() => String(game.snap?.self?.vane || ''))
+const selfSwish = computed(() => String(game.snap?.self?.swish || ''))
+const selfFan = computed(() => String(game.snap?.self?.fan || ''))
 const townBirds = computed(() => {
   if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
   const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
@@ -904,6 +908,49 @@ function stepWine(pin: { kind: string; near: boolean; x: number; y: number }) {
     return
   }
   void game.act('/api/wine', { id: 'still' })
+}
+const fanSpreads = computed(() => townMarks('spreads'))
+const fanVanes = computed(() => townMarks('vanes'))
+const fanPins = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { kind: string; label: string; title: string; x: number; y: number; wx: number; wy: number; near: boolean }[]
+  const fan = game.profile?.fan
+  if (!fan) return []
+  const specs = [
+    { kind: 'spread', label: '开', title: '扇庄扇架', spot: fan.spread?.spot },
+    { kind: 'vane', label: '面', title: '扇庄面案', spot: fan.vane?.spot },
+    { kind: 'swish', label: '拂', title: '扇庄扇台', spot: fan.swish?.spot },
+    { kind: 'ask', label: '扇', title: '扇庄问位', spot: fan.ask?.spot },
+  ]
+  return specs.flatMap((spec) => {
+    const spot = spec.spot as { x?: number; y?: number; near?: number } | undefined
+    if (!spot) return []
+    const x = Number(spot.x) || 0
+    const y = Number(spot.y) || 0
+    const world = worldOf(mapId.value, x, y)
+    const dx = Number(self.value.x) - x
+    const dy = Number(self.value.y) - y
+    return [{ kind: spec.kind, label: spec.label, title: spec.title, x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(spot.near || 32) }]
+  })
+})
+const fanDeck = computed(() => fanPins.value.find((pin) => pin.kind === 'swish') || null)
+function stepFan(pin: { kind: string; near: boolean; x: number; y: number }) {
+  if (!pin.near) {
+    game.go(pin.x, pin.y)
+    return
+  }
+  if (pin.kind === 'spread') {
+    void game.act('/api/spread')
+    return
+  }
+  if (pin.kind === 'vane') {
+    void game.act('/api/vane', { id: 'bamboo' })
+    return
+  }
+  if (pin.kind === 'swish') {
+    void game.act('/api/swish')
+    return
+  }
+  void game.act('/api/fan', { id: 'still' })
 }
 function bedPin(mark: { wx: number; wy: number }, index: number) {
   return {
@@ -1567,6 +1614,22 @@ const floats = computed(() => {
     <button v-for="pin in winePins" :key="pin.kind" type="button" class="yard-mark wine-mark" :class="'wine-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepWine(pin)">
       <i v-if="pin.kind === 'slab'" class="wine-dust" aria-hidden="true" /><i v-if="pin.kind === 'slab'" class="wine-dust" aria-hidden="true" />{{ pin.label }}
     </button>
+    <div v-if="fanDeck" class="fan-deck" :style="pinWorld(fanDeck.wx, fanDeck.wy)" title="扇庄">
+      <svg viewBox="0 0 64 48" aria-hidden="true">
+        <path d="M32 42 V22" stroke="#6b4423" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M32 22 C18 12 12 24 18 32 C24 22 28 18 32 22 C36 18 40 22 46 32 C52 24 46 12 32 22" fill="#d7e2c4" stroke="#6b4423" stroke-width="1.5" />
+        <circle cx="32" cy="22" r="1.8" fill="#c4513a" />
+      </svg>
+    </div>
+    <div v-for="(spread, index) in fanSpreads" :key="spread.key" class="fan-spread" :style="bedPin(spread, index)" :title="(spread.name || '旅人') + '开过'">
+      <b /><i class="fan-sway" /><i class="fan-sway" />
+    </div>
+    <div v-for="(vane, index) in fanVanes" :key="vane.key" class="fan-vane" :style="bedPin(vane, index)" :title="(vane.name || '旅人') + '的' + (vane.vaneName || '扇')">
+      <b :style="{ background: vane.color || '#d7e2c4' }" />
+    </div>
+    <button v-for="pin in fanPins" :key="pin.kind" type="button" class="yard-mark fan-mark" :class="'fan-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepFan(pin)">
+      <i v-if="pin.kind === 'swish'" class="fan-dust" aria-hidden="true" /><i v-if="pin.kind === 'swish'" class="fan-dust" aria-hidden="true" />{{ pin.label }}
+    </button>
     <button v-for="pin in nichePins" :key="pin.kind" type="button" class="yard-mark niche-mark" :class="'niche-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepNiche(pin)">
       <svg v-if="pin.kind === 'bell'" class="niche-bell" viewBox="0 0 24 28" aria-hidden="true">
         <path d="M12 2 V6" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
@@ -1710,11 +1773,17 @@ const floats = computed(() => {
         <span v-if="selfSlab" class="emote-bubble">{{ selfSlab }}</span>
         <span v-if="selfWine" class="emote-bubble">{{ selfWine }}</span>
       </span>
+      <span v-if="selfSpread || selfVane || selfSwish || selfFan" class="fan-marks">
+        <span v-if="selfSpread" class="emote-bubble">{{ selfSpread }}</span>
+        <span v-if="selfVane" class="emote-bubble">{{ selfVane }}</span>
+        <span v-if="selfSwish" class="emote-bubble">{{ selfSwish }}</span>
+        <span v-if="selfFan" class="emote-bubble">{{ selfFan }}</span>
+      </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
-      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒' }">
+      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇' }">
         <MountGlyph v-if="mountId" :id="mountId" />
         <ActorFigure :look="selfLook" :facing="facing" :step="walking" />
       </span>
@@ -1840,13 +1909,19 @@ const floats = computed(() => {
         <span v-if="spot.slab" class="emote-bubble">{{ spot.slab }}</span>
         <span v-if="spot.wine" class="emote-bubble">{{ spot.wine }}</span>
       </span>
+      <span v-if="spot.spread || spot.vane || spot.swish || spot.fan" class="fan-marks">
+        <span v-if="spot.spread" class="emote-bubble">{{ spot.spread }}</span>
+        <span v-if="spot.vane" class="emote-bubble">{{ spot.vane }}</span>
+        <span v-if="spot.swish" class="emote-bubble">{{ spot.swish }}</span>
+        <span v-if="spot.fan" class="emote-bubble">{{ spot.fan }}</span>
+      </span>
       <span v-if="spot.wood || spot.bowl || spot.soot || spot.kin" class="stove-marks">
         <span v-if="spot.wood" class="emote-bubble">{{ spot.wood }}</span>
         <span v-if="spot.bowl" class="emote-bubble">{{ spot.bowl }}</span>
         <span v-if="spot.soot" class="emote-bubble">{{ spot.soot }}</span>
         <span v-if="spot.kin" class="emote-bubble">{{ spot.kin }}</span>
       </span>
-      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒' }">
+      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇' }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />
       </span>

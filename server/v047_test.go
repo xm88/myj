@@ -1,4 +1,4 @@
-// V0.5.0：撑伞、换伞、拂伞、问伞。税、步速、伤害、掉落、门、天气、巷里、院落、龛前、西圃、东塾、南灶、槽棚、磨坊、绣棚、窑棚、北坪、师席、鸢场、星台、酒肆、扇庄和花铺没有改。
+// V0.5.1：撑伞、换伞、拂伞、问伞。税、步速、伤害、掉落、门、天气、巷里、院落、龛前、西圃、东塾、南灶、槽棚、磨坊、绣棚、窑棚、北坪、师席、鸢场、星台、酒肆、扇庄和花铺没有改。
 // 茶席仍是原来那一张。鸢场仍在北屋北边靠东。花印仍是花铺那一枚。河灯和抛竿仍不在这里。
 // 伞印只挂在原来的功绩板上，不进称谓。
 
@@ -18,7 +18,7 @@ func TestParasolLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.5.0" || str(cfg["version"]) != "0.5.0" || len(objects(cfg["veils"])) != len(veilCatalog) || len(objects(cfg["blends"])) != 2 || len(objects(cfg["emotes"])) != len(emoteCatalog) {
+	if str(health["version"]) != "0.5.1" || str(cfg["version"]) != "0.5.1" || len(objects(cfg["veils"])) != len(veilCatalog) || len(objects(cfg["blends"])) != 2 || len(objects(cfg["emotes"])) != len(emoteCatalog) {
 		t.Fatalf("version health=%v config=%v veils=%v blends=%v emotes=%v", health["version"], cfg["version"], cfg["veils"], len(objects(cfg["blends"])), cfg["emotes"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)

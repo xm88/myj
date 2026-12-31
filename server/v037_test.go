@@ -14,7 +14,7 @@ func TestMeritBoardKeepsTheOldSeals(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.5.0" || str(cfg["version"]) != "0.5.0" {
+	if str(health["version"]) != "0.5.1" || str(cfg["version"]) != "0.5.1" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)

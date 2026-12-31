@@ -11,7 +11,8 @@
     "export-config": "npm run export-config -w server",
     "build": "npm run build -w web",
     "build:react": "npm run build -w web-react",
-    "typecheck:react": "npm run typecheck -w web-react"
+    "typecheck:react": "npm run typecheck -w web-react",
+    "test:react": "npm run test -w web-react"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

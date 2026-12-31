@@ -1,0 +1,207 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { profileStore } from '../stores/profileStore'
+import { resetStores } from '../stores/reset'
+import { sessionStore } from '../stores/sessionStore'
+import { uiStore } from '../stores/uiStore'
+import { worldStore } from '../stores/worldStore'
+import { GameClient } from './GameClient'
+import { FakeSocket } from '../test/fakeSocket'
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
+}
+
+describe('GameClient 会话', () => {
+  let client: GameClient
+  let timers: { id: number; fn: () => void; ms: number }[]
+  let nextTimer: number
+
+  beforeEach(() => {
+    localStorage.clear()
+    resetStores()
+    FakeSocket.reset()
+    timers = []
+    nextTimer = 1
+    vi.stubGlobal('WebSocket', FakeSocket)
+    client = new GameClient({
+      createSocket: (url) => new FakeSocket(url) as unknown as WebSocket,
+      schedule: (fn, ms) => {
+        const id = nextTimer++
+        timers.push({ id, fn, ms })
+        return id
+      },
+      cancel: (id) => {
+        timers = timers.filter((item) => item.id !== id)
+      },
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  function flush(ms: number) {
+    const due = timers.filter((item) => item.ms === ms)
+    timers = timers.filter((item) => item.ms !== ms)
+    for (const item of due) item.fn()
+  }
+
+  it('保存 float_token，退出时清掉', () => {
+    client.saveToken('tok-1')
+    expect(localStorage.getItem('float_token')).toBe('tok-1')
+    expect(sessionStore.getState().token).toBe('tok-1')
+    client.logout()
+    expect(localStorage.getItem('float_token')).toBeNull()
+    expect(sessionStore.getState().token).toBe('')
+  })
+
+  it('断线后从 800ms 倍增到 8s 重连', () => {
+    client.saveToken('tok')
+    client.connect()
+    FakeSocket.last()?.open()
+    FakeSocket.last()?.close(1006)
+    expect(sessionStore.getState().retryDelay).toBe(1600)
+    expect(timers.some((item) => item.ms === 800)).toBe(true)
+    flush(800)
+    FakeSocket.last()?.close(1006)
+    expect(sessionStore.getState().retryDelay).toBe(3200)
+    expect(timers.some((item) => item.ms === 1600)).toBe(true)
+    sessionStore.setState({ retryDelay: 8000 })
+    flush(1600)
+    FakeSocket.last()?.close(1006)
+    expect(sessionStore.getState().retryDelay).toBe(8000)
+    expect(timers.some((item) => item.ms === 8000)).toBe(true)
+  })
+
+  it('收到 replaced 或 4001 后停止抢连接', () => {
+    client.saveToken('tok')
+    client.connect()
+    const socket = FakeSocket.last()!
+    socket.open()
+    socket.message({ type: 'replaced' })
+    expect(sessionStore.getState().displaced).toBe(true)
+    expect(uiStore.getState().toasts.some((item) => item.text === '这个角色已经在另一个窗口里打开')).toBe(true)
+    const count = FakeSocket.instances.length
+    flush(800)
+    expect(FakeSocket.instances.length).toBe(count)
+
+    resetStores()
+    FakeSocket.reset()
+    client.saveToken('tok')
+    client.connect()
+    FakeSocket.last()?.open()
+    FakeSocket.last()?.close(4001)
+    expect(sessionStore.getState().displaced).toBe(true)
+    expect(timers.filter((item) => item.ms === 800)).toHaveLength(0)
+  })
+
+  it('4003 提示登录已过期并退出', () => {
+    client.saveToken('tok')
+    client.connect()
+    FakeSocket.last()?.open()
+    FakeSocket.last()?.close(4003)
+    expect(sessionStore.getState().token).toBe('')
+    expect(localStorage.getItem('float_token')).toBeNull()
+    expect(uiStore.getState().toasts.some((item) => item.text === '登录已过期')).toBe(true)
+  })
+
+  it('旧连接的消息不能覆盖新会话', () => {
+    client.saveToken('old')
+    client.connect()
+    const first = FakeSocket.last()!
+    first.open()
+    client.logout()
+    client.saveToken('new')
+    profileStore.setState({ profile: { id: 'p2', name: '新旅人', gold: 1, bag: [{ id: 'keep' }] } })
+    client.connect()
+    const second = FakeSocket.last()!
+    second.open()
+    first.message({
+      type: 'snapshot',
+      mapId: 'town_starfall',
+      self: { hp: 1, maxHp: 1, mp: 1, maxMp: 1, level: 1, exp: 0, expMax: 1, gold: 999, x: 0, y: 0 },
+    })
+    expect(worldStore.getState().snap).toBeNull()
+    expect(profileStore.getState().profile?.gold).toBe(1)
+    second.message({
+      type: 'snapshot',
+      mapId: 'town_starfall',
+      self: { hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 2, exp: 3, expMax: 9, gold: 7, x: 1, y: 2 },
+    })
+    expect(profileStore.getState().profile?.gold).toBe(7)
+    expect(profileStore.getState().profile?.bag).toEqual([{ id: 'keep' }])
+  })
+
+  it('profileEpoch 丢掉过期的档案请求', async () => {
+    let resolveFirst: (value: Response) => void = () => undefined
+    let resolveSecond: (value: Response) => void = () => undefined
+    const fetchMock = vi.fn((path: string) => {
+      if (path === '/api/profile') {
+        return new Promise<Response>((resolve) => {
+          if (!resolveFirstCalled) {
+            resolveFirstCalled = true
+            resolveFirst = resolve
+          } else resolveSecond = resolve
+        })
+      }
+      return Promise.resolve(json({}))
+    })
+    let resolveFirstCalled = false
+    vi.stubGlobal('fetch', fetchMock)
+    client.saveToken('tok')
+    const first = client.refresh()
+    const second = client.refresh()
+    resolveSecond(json({ id: 'new', name: '新档', gold: 2, bag: [] }))
+    await second
+    resolveFirst(json({ id: 'old', name: '旧档', gold: 1, bag: [] }))
+    await first
+    expect(profileStore.getState().profile?.name).toBe('新档')
+  })
+
+  it('dirty 会重新拉档案，快照不覆盖背包', async () => {
+    const fetchMock = vi.fn(async (path: string) => {
+      if (path === '/api/profile') return json({ id: 'p', name: '旅人', gold: 4, bag: [{ id: 'potion' }] })
+      return json({})
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    client.saveToken('tok')
+    profileStore.setState({ profile: { id: 'p', name: '旅人', gold: 3, bag: [{ id: 'old' }] } })
+    client.onMessage(JSON.stringify({
+      type: 'snapshot',
+      mapId: 'town_starfall',
+      self: { hp: 8, maxHp: 8, mp: 2, maxMp: 2, level: 1, exp: 0, expMax: 10, gold: 5, x: 0, y: 0 },
+      bag: [{ id: 'from-snap' }],
+    }))
+    expect(profileStore.getState().profile?.gold).toBe(5)
+    expect(profileStore.getState().profile?.bag).toEqual([{ id: 'old' }])
+    client.onMessage(JSON.stringify({ type: 'dirty' }))
+    await vi.waitFor(() => {
+      expect(profileStore.getState().profile?.bag).toEqual([{ id: 'potion' }])
+    })
+  })
+
+  it('切换冒险和助手时通知服务器', () => {
+    client.saveToken('tok')
+    client.connect()
+    const socket = FakeSocket.last()!
+    socket.open()
+    expect(socket.sent).toContain(JSON.stringify({ type: 'mode', mode: 'play' }))
+    void client.setMode('assistant')
+    expect(sessionStore.getState().mode).toBe('assistant')
+    expect(socket.sent).toContain(JSON.stringify({ type: 'mode', mode: 'assistant' }))
+    void client.setMode('play')
+    expect(sessionStore.getState().mode).toBe('play')
+  })
+
+  it('档案 404 进入创建角色，不连世界', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/profile') return json({ error: '还没有角色' }, 404)
+      return json({})
+    }))
+    client.saveToken('tok')
+    await client.refresh()
+    expect(sessionStore.getState().needCharacter).toBe(true)
+    expect(FakeSocket.instances).toHaveLength(0)
+  })
+})

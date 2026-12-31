@@ -1,4 +1,4 @@
-// V0.4.7：温酒、换杯、拂桌、问酒。税、步速、伤害、掉落、门、天气、巷里、院落、龛前、西圃、东塾、南灶、槽棚、磨坊、绣棚、窑棚、北坪、师席、鸢场和星台没有改。
+// V0.4.8：温酒、换杯、拂桌、问酒。税、步速、伤害、掉落、门、天气、巷里、院落、龛前、西圃、东塾、南灶、槽棚、磨坊、绣棚、窑棚、北坪、师席、鸢场和星台没有改。
 // 茶席仍是原来那一张。北屋南檐仍是躲雨的地方。星印仍是星台那一枚。河灯和抛竿仍不在这里。
 // 酒印只挂在原来的功绩板上，不进称谓。
 
@@ -18,7 +18,7 @@ func TestWineLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.4.7" || str(cfg["version"]) != "0.4.7" || len(objects(cfg["veils"])) != len(veilCatalog) || len(objects(cfg["blends"])) != 2 || len(objects(cfg["emotes"])) != len(emoteCatalog) {
+	if str(health["version"]) != "0.4.8" || str(cfg["version"]) != "0.4.8" || len(objects(cfg["veils"])) != len(veilCatalog) || len(objects(cfg["blends"])) != 2 || len(objects(cfg["emotes"])) != len(emoteCatalog) {
 		t.Fatalf("version health=%v config=%v veils=%v blends=%v emotes=%v", health["version"], cfg["version"], cfg["veils"], len(objects(cfg["blends"])), cfg["emotes"])
 	}
 	body := okRequest(t, a, "/api/profile", token, nil)
@@ -39,7 +39,7 @@ func TestWineLeavesTheOldRules(t *testing.T) {
 	if len(seals) != len(sealCatalog) {
 		t.Fatalf("seals %d", len(seals))
 	}
-	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "school", "kite", "star", "wine", "fan", "flora", "parasol", "lamp", "pin", "look", "friend"}
+	want := []string{"dew", "visit", "shore", "path", "wave", "idle", "tea", "lane", "yard", "niche", "bed", "hall", "stove", "crib", "mill", "loom", "kiln", "brew", "pair", "anvil", "gilt", "school", "kite", "star", "wine", "fan", "flora", "parasol", "pastry", "lamp", "pin", "look", "friend"}
 	for i, row := range seals {
 		if str(row["id"]) != want[i] {
 			t.Fatalf("seal order %d %+v", i, row)

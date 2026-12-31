@@ -259,6 +259,10 @@ const selfHoist = computed(() => String(game.snap?.self?.hoist || ''))
 const selfCanopy = computed(() => String(game.snap?.self?.canopy || ''))
 const selfWhisk = computed(() => String(game.snap?.self?.whisk || ''))
 const selfParasol = computed(() => String(game.snap?.self?.parasol || ''))
+const selfSteam = computed(() => String(game.snap?.self?.steam || ''))
+const selfCake = computed(() => String(game.snap?.self?.cake || ''))
+const selfTray = computed(() => String(game.snap?.self?.tray || ''))
+const selfPastry = computed(() => String(game.snap?.self?.pastry || ''))
 const townBirds = computed(() => {
   if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
   const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
@@ -288,8 +292,8 @@ function stepPorch() {
   game.go(pin.x, pin.y)
 }
 function townMarks(key: string) {
-  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string; glazeName: string; pairName: string; drillName: string; faceName: string; chartName: string; mugName: string; bloomName: string; canopyName: string }[]
-  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string; glazeName?: string; pairName?: string; faceName?: string; chartName?: string; mugName?: string; bloomName?: string; canopyName?: string }[]
+  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string; glazeName: string; pairName: string; drillName: string; faceName: string; chartName: string; mugName: string; bloomName: string; canopyName: string; cakeName: string }[]
+  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string; glazeName?: string; pairName?: string; faceName?: string; chartName?: string; mugName?: string; bloomName?: string; canopyName?: string; cakeName?: string }[]
   return rows.map((row, index) => {
     const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
     return {
@@ -316,6 +320,7 @@ function townMarks(key: string) {
       mugName: String(row.mugName || ''),
       bloomName: String(row.bloomName || ''),
       canopyName: String(row.canopyName || ''),
+      cakeName: String(row.cakeName || ''),
     }
   })
 }
@@ -1048,6 +1053,49 @@ function stepParasol(pin: { kind: string; near: boolean; x: number; y: number })
   }
   void game.act('/api/parasol', { id: 'still' })
 }
+const pastrySteams = computed(() => townMarks('steams'))
+const pastryCakes = computed(() => townMarks('cakes'))
+const pastryPins = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { kind: string; label: string; title: string; x: number; y: number; wx: number; wy: number; near: boolean }[]
+  const pastry = game.profile?.pastry
+  if (!pastry) return []
+  const specs = [
+    { kind: 'steam', label: '蒸', title: '糕饼铺糕笼', spot: pastry.steam?.spot },
+    { kind: 'cake', label: '糕', title: '糕饼铺糕案', spot: pastry.cake?.spot },
+    { kind: 'tray', label: '屉', title: '糕饼铺屉台', spot: pastry.tray?.spot },
+    { kind: 'ask', label: '问', title: '糕饼铺问位', spot: pastry.ask?.spot },
+  ]
+  return specs.flatMap((spec) => {
+    const spot = spec.spot as { x?: number; y?: number; near?: number } | undefined
+    if (!spot) return []
+    const x = Number(spot.x) || 0
+    const y = Number(spot.y) || 0
+    const world = worldOf(mapId.value, x, y)
+    const dx = Number(self.value.x) - x
+    const dy = Number(self.value.y) - y
+    return [{ kind: spec.kind, label: spec.label, title: spec.title, x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(spot.near || 32) }]
+  })
+})
+const pastryDeck = computed(() => pastryPins.value.find((pin) => pin.kind === 'tray') || null)
+function stepPastry(pin: { kind: string; near: boolean; x: number; y: number }) {
+  if (!pin.near) {
+    game.go(pin.x, pin.y)
+    return
+  }
+  if (pin.kind === 'steam') {
+    void game.act('/api/steam')
+    return
+  }
+  if (pin.kind === 'cake') {
+    void game.act('/api/cake', { id: 'sugar' })
+    return
+  }
+  if (pin.kind === 'tray') {
+    void game.act('/api/tray')
+    return
+  }
+  void game.act('/api/pastry', { id: 'still' })
+}
 function bedPin(mark: { wx: number; wy: number }, index: number) {
   return {
     ...pinWorld(mark.wx, mark.wy),
@@ -1760,6 +1808,21 @@ const floats = computed(() => {
     <button v-for="pin in parasolPins" :key="pin.kind" type="button" class="yard-mark parasol-mark" :class="'parasol-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepParasol(pin)">
       <i v-if="pin.kind === 'whisk'" class="parasol-dust" aria-hidden="true" /><i v-if="pin.kind === 'whisk'" class="parasol-dust" aria-hidden="true" />{{ pin.label }}
     </button>
+    <div v-if="pastryDeck" class="pastry-deck" :style="pinWorld(pastryDeck.wx, pastryDeck.wy)" title="糕饼铺">
+      <svg viewBox="0 0 64 48" aria-hidden="true">
+        <ellipse cx="32" cy="34" rx="16" ry="6" fill="#c4a484" stroke="#6b4423" stroke-width="1.4" />
+        <path d="M18 32 Q32 14 46 32" fill="#e2c48a" stroke="#6b4423" stroke-width="1.4" />
+      </svg>
+    </div>
+    <div v-for="(steam, index) in pastrySteams" :key="steam.key" class="pastry-steam" :style="bedPin(steam, index)" :title="(steam.name || '旅人') + '蒸过'">
+      <b /><i class="pastry-steam-puff" /><i class="pastry-steam-puff" />
+    </div>
+    <div v-for="(cake, index) in pastryCakes" :key="cake.key" class="pastry-cake" :style="bedPin(cake, index)" :title="(cake.name || '旅人') + '的' + (cake.cakeName || '糕')">
+      <b :style="{ background: cake.color || '#e2c48a' }" />
+    </div>
+    <button v-for="pin in pastryPins" :key="pin.kind" type="button" class="yard-mark pastry-mark" :class="'pastry-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepPastry(pin)">
+      <i v-if="pin.kind === 'tray'" class="pastry-dust" aria-hidden="true" /><i v-if="pin.kind === 'tray'" class="pastry-dust" aria-hidden="true" />{{ pin.label }}
+    </button>
     <button v-for="pin in nichePins" :key="pin.kind" type="button" class="yard-mark niche-mark" :class="'niche-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepNiche(pin)">
       <svg v-if="pin.kind === 'bell'" class="niche-bell" viewBox="0 0 24 28" aria-hidden="true">
         <path d="M12 2 V6" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
@@ -1921,11 +1984,17 @@ const floats = computed(() => {
         <span v-if="selfWhisk" class="emote-bubble">{{ selfWhisk }}</span>
         <span v-if="selfParasol" class="emote-bubble">{{ selfParasol }}</span>
       </span>
+      <span v-if="selfSteam || selfCake || selfTray || selfPastry" class="pastry-marks">
+        <span v-if="selfSteam" class="emote-bubble">{{ selfSteam }}</span>
+        <span v-if="selfCake" class="emote-bubble">{{ selfCake }}</span>
+        <span v-if="selfTray" class="emote-bubble">{{ selfTray }}</span>
+        <span v-if="selfPastry" class="emote-bubble">{{ selfPastry }}</span>
+      </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
-      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇', 'flora-lean': selfFlora === '问', 'parasol-tilt': selfParasol === '问' }">
+      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇', 'flora-lean': selfFlora === '问', 'parasol-tilt': selfParasol === '问', 'pastry-lean': selfPastry === '问' }">
         <MountGlyph v-if="mountId" :id="mountId" />
         <ActorFigure :look="selfLook" :facing="facing" :step="walking" />
       </span>
@@ -2069,13 +2138,19 @@ const floats = computed(() => {
         <span v-if="spot.whisk" class="emote-bubble">{{ spot.whisk }}</span>
         <span v-if="spot.parasol" class="emote-bubble">{{ spot.parasol }}</span>
       </span>
+      <span v-if="spot.steam || spot.cake || spot.tray || spot.pastry" class="pastry-marks">
+        <span v-if="spot.steam" class="emote-bubble">{{ spot.steam }}</span>
+        <span v-if="spot.cake" class="emote-bubble">{{ spot.cake }}</span>
+        <span v-if="spot.tray" class="emote-bubble">{{ spot.tray }}</span>
+        <span v-if="spot.pastry" class="emote-bubble">{{ spot.pastry }}</span>
+      </span>
       <span v-if="spot.wood || spot.bowl || spot.soot || spot.kin" class="stove-marks">
         <span v-if="spot.wood" class="emote-bubble">{{ spot.wood }}</span>
         <span v-if="spot.bowl" class="emote-bubble">{{ spot.bowl }}</span>
         <span v-if="spot.soot" class="emote-bubble">{{ spot.soot }}</span>
         <span v-if="spot.kin" class="emote-bubble">{{ spot.kin }}</span>
       </span>
-      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇', 'flora-lean': spot.flora === '问', 'parasol-tilt': spot.parasol === '问' }">
+      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇', 'flora-lean': spot.flora === '问', 'parasol-tilt': spot.parasol === '问', 'pastry-lean': spot.pastry === '问' }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />
       </span>

@@ -439,6 +439,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.whiskParasol(id)
 		case "/api/parasol":
 			a.askParasol(id, s("id"), s("name"))
+		case "/api/steam":
+			a.steamPastry(id)
+		case "/api/cake":
+			a.setCake(id, s("id"))
+		case "/api/tray":
+			a.wipeTray(id)
+		case "/api/pastry":
+			a.askPastry(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

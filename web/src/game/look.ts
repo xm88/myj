@@ -9,6 +9,10 @@ export type Hairdo = 'short' | 'bun' | 'bald' | 'pony' | 'grey'
 export type Beard = 'none' | 'chin' | 'full'
 export type Rank = 'normal' | 'elite' | 'boss' | 'world'
 export type Face = 'up' | 'down' | 'left' | 'right'
+/** 衣服剪影。同一套圆头短袍上，靠衣摆、围裙、坎肩和甲片把人分开。 */
+export type Cut = 'robe' | 'long' | 'apron' | 'vest' | 'coat' | 'armor' | 'tunic'
+/** 职责上多出来的小物件。手里的工具仍走 tool。 */
+export type Prop = 'none' | 'quiver' | 'badge' | 'gavel' | 'basket' | 'net' | 'lamp'
 
 /** 一个角色的可画参数。同一种体型靠帽子、工具、耳朵和配色分开。 */
 export interface Look {
@@ -31,6 +35,8 @@ export interface Look {
   rank: Rank
   /** 胸前绦带的颜色。空着就是原来的衣襟。 */
   sash: string
+  cut: Cut
+  prop: Prop
 }
 
 /** 把六位色往亮或往暗推一截。非法颜色原样返回。 */
@@ -62,6 +68,8 @@ function look(partial: Partial<Look> & Pick<Look, 'body' | 'coat'>): Look {
     snout: 'short',
     rank: 'normal',
     sash: '',
+    cut: 'robe',
+    prop: 'none',
     ...partial,
   }
 }
@@ -104,6 +112,7 @@ export function lookForSelf(weaponType?: string, dye?: DyeTint, sash = ''): Look
     cape: true,
     tool: toolOf(weaponType),
     sash,
+    cut: 'coat',
   })
 }
 
@@ -119,6 +128,7 @@ export function lookForTraveler(seed = '', weaponType?: string, dye?: DyeTint, s
       hat: 'cap',
       tool: weaponType ? toolOf(weaponType) : 'none',
       sash,
+      cut: 'tunic',
     })
   }
   const coats = ['#3d6f99', '#356888', '#4a7eaa', '#2c5d86']
@@ -133,28 +143,29 @@ export function lookForTraveler(seed = '', weaponType?: string, dye?: DyeTint, s
     hat: 'cap',
     tool: weaponType ? toolOf(weaponType) : 'none',
     sash,
+    cut: 'tunic',
   })
 }
 
-/** 星落镇和沿线的人。圆头短袍，每人头发、胡子、帽子和手里的东西都不一样。 */
+/** 星落镇和沿线的人。圆头短袍还在，衣摆、围裙、道具把职责拉开。 */
 const npcLooks: Record<string, Look> = {
-  npc_elder: look({ body: 'human', coat: '#3d4f86', trim: '#e7c56a', skin: '#f6d7b8', hair: '#e4e0d4', hat: 'wide', cape: true, tool: 'staff', bulk: 'slim', hairdo: 'grey', beard: 'full' }),
-  npc_smith: look({ body: 'human', coat: '#6b4632', trim: '#e08a45', skin: '#e7b48a', hair: '#2a1810', hat: 'band', tool: 'hammer', bulk: 'wide', hairdo: 'bald', beard: 'chin' }),
-  npc_shop: look({ body: 'human', coat: '#e7a15a', trim: '#fff6ea', skin: '#f8d0b4', hair: '#8a3e2a', hat: 'straw', tool: 'pack', bulk: 'slim', hairdo: 'bun', blush: true }),
-  npc_auction: look({ body: 'human', coat: '#7a3e62', trim: '#e7c56a', skin: '#f3d0b6', hair: '#2a1820', hat: 'tall', tool: 'book', hairdo: 'short' }),
-  npc_dispatch: look({ body: 'human', coat: '#2f6d62', trim: '#f6e7c0', skin: '#f3d0b4', hair: '#1c2e28', hat: 'officer', cape: true, tool: 'sword', hairdo: 'bun' }),
-  npc_guild: look({ body: 'human', coat: '#243656', trim: '#c4483a', skin: '#e8c2a4', hair: '#1a1e28', hat: 'cap', cape: true, hairdo: 'short', beard: 'chin' }),
-  npc_bank: look({ body: 'human', coat: '#8a7560', trim: '#3d6b45', skin: '#e8c4a4', hair: '#4a3a28', hat: 'cap', tool: 'pack', bulk: 'wide', hairdo: 'bald', beard: 'chin' }),
-  npc_travel: look({ body: 'human', coat: '#3d6f8a', trim: '#f0d48a', skin: '#f3d2b4', hair: '#243848', hat: 'hood', cape: true, tool: 'lantern', hairdo: 'short' }),
-  npc_ranger: look({ body: 'human', coat: '#2f5a38', trim: '#d7e7b0', skin: '#e8c4a4', hair: '#243024', hat: 'hood', cape: true, tool: 'bow', hairdo: 'pony' }),
-  npc_verge: look({ body: 'human', coat: '#e6c15a', trim: '#5f8f3e', skin: '#f6d2b2', hair: '#6a3a22', bulk: 'slim', hairdo: 'pony', blush: true }),
-  npc_fisher: look({ body: 'human', coat: '#5c7380', trim: '#d7e2ea', skin: '#e8c8a8', hair: '#d5d0c8', hat: 'straw', tool: 'rod', hairdo: 'grey', beard: 'full' }),
-  npc_miner: look({ body: 'human', coat: '#c4622e', trim: '#d7dde4', skin: '#e0b090', hair: '#2a2112', hat: 'helm', tool: 'pick', bulk: 'wide', hairdo: 'short', beard: 'chin' }),
+  npc_elder: look({ body: 'human', coat: '#3d4f86', trim: '#e7c56a', skin: '#f6d7b8', hair: '#e4e0d4', hat: 'wide', cape: true, tool: 'staff', bulk: 'slim', hairdo: 'grey', beard: 'full', cut: 'long' }),
+  npc_smith: look({ body: 'human', coat: '#6b4632', trim: '#e08a45', skin: '#e7b48a', hair: '#2a1810', hat: 'band', tool: 'hammer', bulk: 'wide', hairdo: 'bald', beard: 'chin', cut: 'apron' }),
+  npc_shop: look({ body: 'human', coat: '#e7a15a', trim: '#fff6ea', skin: '#f8d0b4', hair: '#8a3e2a', hat: 'straw', tool: 'pack', bulk: 'slim', hairdo: 'bun', blush: true, cut: 'apron', prop: 'basket' }),
+  npc_auction: look({ body: 'human', coat: '#7a3e62', trim: '#e7c56a', skin: '#f3d0b6', hair: '#2a1820', hat: 'tall', tool: 'book', hairdo: 'short', cut: 'coat', prop: 'gavel' }),
+  npc_dispatch: look({ body: 'human', coat: '#2f6d62', trim: '#f6e7c0', skin: '#f3d0b4', hair: '#1c2e28', hat: 'officer', cape: true, tool: 'sword', hairdo: 'bun', cut: 'armor' }),
+  npc_guild: look({ body: 'human', coat: '#243656', trim: '#c4483a', skin: '#e8c2a4', hair: '#1a1e28', hat: 'cap', cape: true, hairdo: 'short', beard: 'chin', cut: 'vest', prop: 'badge' }),
+  npc_bank: look({ body: 'human', coat: '#8a7560', trim: '#3d6b45', skin: '#e8c4a4', hair: '#4a3a28', hat: 'cap', tool: 'pack', bulk: 'wide', hairdo: 'bald', beard: 'chin', cut: 'vest' }),
+  npc_travel: look({ body: 'human', coat: '#3d6f8a', trim: '#f0d48a', skin: '#f3d2b4', hair: '#243848', hat: 'hood', cape: true, tool: 'lantern', hairdo: 'short', cut: 'coat' }),
+  npc_ranger: look({ body: 'human', coat: '#2f5a38', trim: '#d7e7b0', skin: '#e8c4a4', hair: '#243024', hat: 'hood', cape: true, tool: 'bow', hairdo: 'pony', cut: 'tunic', prop: 'quiver' }),
+  npc_verge: look({ body: 'human', coat: '#e6c15a', trim: '#5f8f3e', skin: '#f6d2b2', hair: '#6a3a22', bulk: 'slim', hairdo: 'pony', blush: true, cut: 'tunic', prop: 'basket' }),
+  npc_fisher: look({ body: 'human', coat: '#5c7380', trim: '#d7e2ea', skin: '#e8c8a8', hair: '#d5d0c8', hat: 'straw', tool: 'rod', hairdo: 'grey', beard: 'full', cut: 'tunic', prop: 'net' }),
+  npc_miner: look({ body: 'human', coat: '#c4622e', trim: '#d7dde4', skin: '#e0b090', hair: '#2a2112', hat: 'helm', tool: 'pick', bulk: 'wide', hairdo: 'short', beard: 'chin', cut: 'vest', prop: 'lamp' }),
 }
 
-const villager = look({ body: 'human', coat: '#7aaa55', trim: '#f3e2b8', hat: 'none' })
-const merchant = look({ body: 'human', coat: '#c4894a', trim: '#fff4e0', hat: 'cap', tool: 'pack' })
-const guard = look({ body: 'human', coat: '#2f5a38', trim: '#e7c56a', hat: 'officer', cape: true, tool: 'sword' })
+const villager = look({ body: 'human', coat: '#7aaa55', trim: '#f3e2b8', hat: 'none', cut: 'tunic' })
+const merchant = look({ body: 'human', coat: '#c4894a', trim: '#fff4e0', hat: 'cap', tool: 'pack', cut: 'apron' })
+const guard = look({ body: 'human', coat: '#2f5a38', trim: '#e7c56a', hat: 'officer', cape: true, tool: 'sword', cut: 'armor' })
 
 function classify(title: string, panels: string[]) {
   const text = `${title}|${panels.join(',')}`
@@ -166,7 +177,14 @@ function classify(title: string, panels: string[]) {
 function vary(base: Look, id: string): Look {
   let shift = 0
   for (let i = 0; i < id.length; i++) shift = (shift * 17 + id.charCodeAt(i)) % 21
-  return { ...base, coat: shadeColor(base.coat, shift - 10) }
+  const hairdos: Hairdo[] = ['short', 'bun', 'pony', 'short']
+  const bulks: Bulk[] = ['slim', 'normal', 'wide', 'normal']
+  return {
+    ...base,
+    coat: shadeColor(base.coat, shift - 10),
+    hairdo: hairdos[shift % hairdos.length] || base.hairdo,
+    bulk: bulks[Math.floor(shift / 4) % bulks.length] || base.bulk,
+  }
 }
 
 /** 已知的人用专属造型，其余按村民、商人、守卫三套模板。 */
@@ -213,7 +231,7 @@ const monsterLooks: Record<string, Look> = {
   elite_raptor: look({ body: 'bird', coat: '#6d4030', trim: '#e7c56a', bulk: 'wide', hair: '#24140e' }),
   boss_wind: look({ body: 'bird', coat: '#d7e7c8', trim: '#f4ffe8', bulk: 'wide', hair: '#243024' }),
   bat: look({ body: 'bird', coat: '#5c4d73', trim: '#d5cce4', ears: 'point', hair: '#241c30' }),
-  fishman: look({ body: 'human', coat: '#3d7ea6', trim: '#b7e0ea', skin: '#8fd0c8', hair: '#1d4a62', ears: 'fin' }),
+  fishman: look({ body: 'human', coat: '#3d7ea6', trim: '#b7e0ea', skin: '#8fd0c8', hair: '#1d4a62', ears: 'fin', cut: 'tunic' }),
   elite_koi: look({ body: 'fish', coat: '#e07a4a', trim: '#fff4ea' }),
   boss_serpent: look({ body: 'coil', coat: '#2f6d78', trim: '#d5eef0' }),
   ore_golem: look({ body: 'block', coat: '#7d848c', trim: '#d7dde4' }),
@@ -222,9 +240,9 @@ const monsterLooks: Record<string, Look> = {
   gale_sprite: look({ body: 'wisp', coat: '#b7e0c8', trim: '#f4fff8' }),
   boss_storm: look({ body: 'wisp', coat: '#8fd0ff', trim: '#fff8ea' }),
   world_whale: look({ body: 'whale', coat: '#8eb4d4', trim: '#f4fbff' }),
-  relic_guard: look({ body: 'human', coat: '#c8b48a', trim: '#f3e2b8', hair: '#5c5140', hat: 'helm', tool: 'sword' }),
-  relic_mage: look({ body: 'human', coat: '#7a6bb5', trim: '#e6dcc8', hair: '#2a2140', hat: 'hood', cape: true, tool: 'staff' }),
-  elite_relic: look({ body: 'human', coat: '#e6d7a8', trim: '#8d6a2a', hair: '#3a3020', hat: 'helm', cape: true, tool: 'sword' }),
+  relic_guard: look({ body: 'human', coat: '#c8b48a', trim: '#f3e2b8', hair: '#5c5140', hat: 'helm', tool: 'sword', cut: 'armor' }),
+  relic_mage: look({ body: 'human', coat: '#7a6bb5', trim: '#e6dcc8', hair: '#2a2140', hat: 'hood', cape: true, tool: 'staff', cut: 'coat' }),
+  elite_relic: look({ body: 'human', coat: '#e6d7a8', trim: '#8d6a2a', hair: '#3a3020', hat: 'helm', cape: true, tool: 'sword', cut: 'armor' }),
   boss_relic: look({ body: 'wisp', coat: '#e6c56a', trim: '#fff8ea' }),
 }
 
@@ -241,8 +259,8 @@ function familyLook(id: string): Look {
   if (id.includes('bird') || id.includes('heron') || id.includes('raptor') || id.includes('bat')) {
     return look({ body: 'bird', coat: '#8a5a44', ears: id.includes('bat') ? 'point' : 'none' })
   }
-  if (id.includes('guard')) return look({ body: 'human', coat: '#c8b48a', hat: 'helm', tool: 'sword' })
-  if (id.includes('mage')) return look({ body: 'human', coat: '#7a6bb5', hat: 'hood', tool: 'staff', cape: true })
+  if (id.includes('guard')) return look({ body: 'human', coat: '#c8b48a', hat: 'helm', tool: 'sword', cut: 'armor' })
+  if (id.includes('mage')) return look({ body: 'human', coat: '#7a6bb5', hat: 'hood', tool: 'staff', cape: true, cut: 'coat' })
   return beast('#8a6a45')
 }
 

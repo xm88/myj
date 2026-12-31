@@ -1711,7 +1711,7 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @media (max-width: 860px) {
   .dialog.stage { grid-template-columns: 72px minmax(0, 1fr); }
   .bust { padding: 8px 4px; }
-  .bust-frame { width: 56px; height: 74px; }
+  .bust-frame { width: 58px; height: 78px; }
   .bust-name { font-size: 12px; }
 }
 
@@ -1724,12 +1724,12 @@ button.item { width: 100%; text-align: left; color: inherit; }
   }
 }
 
-/* V0.1.8：地图造型、呼吸和走路。矢量图，不另加图片。 */
+/* V0.1.8 起用地图造型。V0.5.1 把衣摆、侧脸和走路朝向再拉开一档。矢量图，不另加图片。 */
 .actor {
   position: relative;
   display: block;
-  width: 58px;
-  height: 74px;
+  width: 62px;
+  height: 80px;
   flex: none;
   transform-origin: 50% 100%;
   filter:
@@ -1743,13 +1743,22 @@ button.item { width: 100%; text-align: left; color: inherit; }
 .actor .fig { display: block; width: 100%; height: 100%; overflow: visible; }
 .actor.idle { animation: actor-breathe 2.8s ease-in-out infinite; }
 .actor.step { animation: actor-walk 420ms ease-in-out infinite; }
+.actor.idle .torso,
 .actor.step .leg-a,
-.actor.step .leg-b {
+.actor.step .leg-b,
+.actor.step .arm-a,
+.actor.step .arm-b {
   transform-box: fill-box;
   transform-origin: center top;
 }
+.actor.idle .torso {
+  transform-origin: center bottom;
+  animation: actor-chest 2.8s ease-in-out infinite;
+}
 .actor.step .leg-a { animation: actor-leg 420ms ease-in-out infinite; }
 .actor.step .leg-b { animation: actor-leg 420ms ease-in-out infinite reverse; }
+.actor.step .arm-a { animation: actor-arm 420ms ease-in-out infinite reverse; }
+.actor.step .arm-b { animation: actor-arm 420ms ease-in-out infinite; }
 .actor.idle .wing {
   transform-box: fill-box;
   transform-origin: left center;
@@ -1761,9 +1770,15 @@ button.item { width: 100%; text-align: left; color: inherit; }
   transform-origin: center bottom;
   animation: actor-squash 420ms ease-in-out infinite;
 }
+.actor.face-left .fig,
+.actor.face-right .fig { transform-origin: 50% 100%; }
 @keyframes actor-breathe {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(2px); }
+}
+@keyframes actor-chest {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.035); }
 }
 @keyframes actor-walk {
   0%, 100% { transform: translateY(0); }
@@ -1772,6 +1787,10 @@ button.item { width: 100%; text-align: left; color: inherit; }
 @keyframes actor-leg {
   0%, 100% { transform: rotate(16deg); }
   50% { transform: rotate(-16deg); }
+}
+@keyframes actor-arm {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(-10deg); }
 }
 @keyframes actor-flap {
   0%, 100% { transform: rotate(0deg); }
@@ -1825,6 +1844,26 @@ button.item { width: 100%; text-align: left; color: inherit; }
 }
 .rank-pip.boss { background: #6b2218; }
 .rank-pip.world { background: #2f5f86; }
+@media (prefers-reduced-motion: reduce) {
+  .actor.idle,
+  .actor.step,
+  .actor.idle .torso,
+  .actor.idle .wing,
+  .actor.idle .wisp,
+  .actor.step .leg-a,
+  .actor.step .leg-b,
+  .actor.step .arm-a,
+  .actor.step .arm-b,
+  .actor.step .blob {
+    animation: none !important;
+    transform: none;
+  }
+  .actor .flip.left { transform: scaleX(-1); }
+  .actor {
+    opacity: 1;
+    visibility: visible;
+  }
+}
 .pin.you {
   transform: translate(-50%, -100%);
   display: flex;
@@ -1915,7 +1954,7 @@ button.item { width: 100%; text-align: left; color: inherit; }
   background: #fff8ea;
   border: 1px solid var(--line);
 }
-.roster-fig { width: 28px; height: 36px; }
+.roster-fig { width: 30px; height: 38px; }
 .bust-frame .actor { width: 100%; height: 100%; }
 .fighter .actor.portrait {
   width: clamp(72px, 16vh, 120px);
@@ -1933,7 +1972,7 @@ button.item { width: 100%; text-align: left; color: inherit; }
   background-image: none;
   background-color: #efe4c8;
 }
-.chip-face .actor { width: 26px; height: 32px; }
+.chip-face .actor { width: 26px; height: 34px; }
 .chip-face.rank-elite { box-shadow: inset 0 0 0 2px #e7b423; }
 .chip-face.rank-boss { box-shadow: inset 0 0 0 2px #e7c56a, 0 0 0 1px #8d2e24; }
 .chip-face.rank-world { box-shadow: inset 0 0 0 2px #7eb0d4; }
@@ -2596,8 +2635,8 @@ button.item { width: 100%; text-align: left; color: inherit; }
 .album-card.on { border-color: #8a5a28; box-shadow: inset 0 0 0 1px #e7c56a; }
 .album-card .nm { font-size: 12px; line-height: 1.3; }
 .album-card small { color: #6a5030; font-size: 10px; }
-.album-fig { width: 46px; height: 58px; }
-.album-side .album-fig.side { width: 72px; height: 90px; margin: 0 auto; }
+.album-fig { width: 48px; height: 62px; }
+.album-side .album-fig.side { width: 76px; height: 96px; margin: 0 auto; }
 .album-card.unknown .album-fig { filter: grayscale(1) brightness(0.38); }
 .album-card.unknown .nm { letter-spacing: 0.12em; color: #8a7560; }
 .album-card.felled { background: #fff8ea; }

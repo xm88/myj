@@ -1,8 +1,8 @@
-/** React 迁移壳入口。只挂载说明页，不接入现有 Vue 玩法。 */
+/** React 客户端入口。状态在组件外的 Zustand vanilla store 里。 */
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App'
+import App from './app/App'
 import './styles.css'
 
 const root = document.getElementById('root')

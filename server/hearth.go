@@ -54,6 +54,7 @@ var sealCatalog = []M{
 	{"id": "wine", "name": "酒印", "need": "在星落镇温过酒、换过杯、拂过桌，或问过酒", "band": "镇上"},
 	{"id": "fan", "name": "扇印", "need": "在星落镇开过扇、换过面、拂过扇，或问过扇", "band": "镇上"},
 	{"id": "flora", "name": "花印", "need": "在星落镇插过花、换过花、拂过瓶，或问过花", "band": "镇上"},
+	{"id": "parasol", "name": "伞印", "need": "在星落镇撑过伞、换过伞、拂过伞，或问过伞", "band": "镇上"},
 	{"id": "lamp", "name": "灯印", "need": "在月光湖放过一盏河灯", "band": "路上"},
 	{"id": "pin", "name": "书印", "need": "在世界地图上夹过一面书签", "band": "路上"},
 	{"id": "look", "name": "橱印", "need": "在衣橱记下过一套样子", "band": "衣橱"},
@@ -339,6 +340,13 @@ func (a *App) sealMarks(id string, row, folio M, sid string) []M {
 			meritMark("bloom", "换花", num(folio["bloomN"]) >= 1),
 			meritMark("vase", "拂瓶", num(folio["vaseN"]) >= 1),
 			meritMark("ask", "问花", num(folio["floraN"]) >= 1),
+		}
+	case "parasol":
+		return []M{
+			meritMark("hoist", "撑伞", num(folio["hoistN"]) >= 1),
+			meritMark("canopy", "换伞", num(folio["canopyN"]) >= 1),
+			meritMark("whisk", "拂伞", num(folio["whiskN"]) >= 1),
+			meritMark("ask", "问伞", num(folio["parasolN"]) >= 1),
 		}
 	case "lamp":
 		return []M{meritMark("lamp", "放河灯", num(folio["lampN"]) >= 1)}

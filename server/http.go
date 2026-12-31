@@ -431,6 +431,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.wipeVase(id)
 		case "/api/flora":
 			a.askFlora(id, s("id"), s("name"))
+		case "/api/hoist":
+			a.hoistParasol(id)
+		case "/api/canopy":
+			a.setCanopy(id, s("id"))
+		case "/api/whisk":
+			a.whiskParasol(id)
+		case "/api/parasol":
+			a.askParasol(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

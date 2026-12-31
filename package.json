@@ -5,16 +5,20 @@
   "description": "浮岛旅团 V0.5.2：可玩的跨端轻量 MMORPG 垂直切片",
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:react": "npm run dev -w web-react",
     "start": "npm run start -w server",
     "test": "npm run test -w server && npm run test -w web",
     "export-config": "npm run export-config -w server",
-    "build": "npm run build -w web"
+    "build": "npm run build -w web",
+    "build:react": "npm run build -w web-react",
+    "typecheck:react": "npm run typecheck -w web-react"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
   },
   "workspaces": [
     "server",
-    "web"
+    "web",
+    "web-react"
   ]
 }

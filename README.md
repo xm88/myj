@@ -95,6 +95,19 @@ npm run dev
 - 网页：http://127.0.0.1:5180 （`/api` 和 `/ws` 会转到游戏服务）
 - 数据库文件：`data/float-island.sqlite`（已在 `.gitignore` 里）
 
+V0.6.0 的 P1 另有一个 React 迁移壳，不替代上面的 Vue 网页：
+
+```bash
+npm run dev -w server
+npm run dev -w web
+npm run dev -w web-react
+```
+
+- Vue：http://127.0.0.1:5180
+- React 壳：http://127.0.0.1:5181 （同样代理 `/api` 和 `/ws`，静态资源共用 `web/public`）
+
+基线记录见 `docs/react-migration-p0.md`。
+
 `npm test` 跑 Go 公式、账号、事务回滚、拍卖并发、派遣、仓库和 WebSocket 测试。`npm run export-config` 校验 `config/*.json`；配置表现在是服务端直接读取的源数据。升级记录见 `CHANGELOG.md`。
 
 也可独立启动服务端：
@@ -153,6 +166,7 @@ go build -o ../bin/float-server .
 server/*.go    Go 游戏服务。账号、世界、战斗、灵伴、背包、拍卖、公会在同一个进程里
 server/src     旧 TypeScript 实现和迁移回归脚本，默认启动不执行这里的服务端
 web/src        Vue 3 冒险界面和助手
+web-react      React 迁移壳（P1，不替代 Vue）
 config         Go 服务端直接读取的 JSON 配置表
 docs           架构、玩法、接口、表结构、新手流程
 ```

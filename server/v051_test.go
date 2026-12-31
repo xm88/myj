@@ -1,4 +1,4 @@
-// V0.5.1：只改网页上的角色样子。税、步速、伤害、掉落、门和原来的镇上地点没有改。
+// V0.5.2：只改网页上的角色样子。税、步速、伤害、掉落、门和原来的镇上地点没有改。
 // 艾兰、霍特、米娜这些名字仍按原来的写。结印仍是彩结摊那一枚。
 
 package main
@@ -14,7 +14,7 @@ func TestFigurePassLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.5.1" || str(cfg["version"]) != "0.5.1" {
+	if str(health["version"]) != "0.5.2" || str(cfg["version"]) != "0.5.2" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	want := [][4]string{

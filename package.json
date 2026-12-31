@@ -1,12 +1,12 @@
 {
   "name": "float-island",
   "private": true,
-  "version": "0.5.1",
-  "description": "浮岛旅团 V0.5.1：可玩的跨端轻量 MMORPG 垂直切片",
+  "version": "0.5.2",
+  "description": "浮岛旅团 V0.5.2：可玩的跨端轻量 MMORPG 垂直切片",
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,green \"npm run dev -w server\" \"npm run dev -w web\"",
     "start": "npm run start -w server",
-    "test": "npm run test -w server",
+    "test": "npm run test -w server && npm run test -w web",
     "export-config": "npm run export-config -w server",
     "build": "npm run build -w web"
   },

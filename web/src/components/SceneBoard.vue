@@ -2,8 +2,11 @@
 /** 自由镜头：当前地块和相邻地块按世界原点铺开，镜头跟着人走。副本仍只有自己这一张。 */
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import ActorActionMarks from './ActorActionMarks.vue'
 import ActorFigure from './ActorFigure.vue'
 import MountGlyph from './MountGlyph.vue'
+import { copyActionFields, MarkWatch, marksFromActor, pickVisibleMarks } from '../game/actionMarks'
+import { estimateActorBox, layoutActionMarks, markStackLift, type MarkLayout } from '../game/markLayout'
 import { nearestPacks } from '../game/crowd'
 import { questGuide } from '../game/guide'
 import { mapThumb } from '../game/art'
@@ -1220,6 +1223,87 @@ const emoteLabel = (id: string) => {
 }
 const mountId = computed(() => String(game.snap?.self?.mount || game.profile?.mount || ''))
 const wornTitle = computed(() => String(game.snap?.self?.title || game.profile?.titleName || ''))
+
+const selfWatch = new MarkWatch()
+const peerWatches = new Map<string, MarkWatch>()
+const selfRecency = ref(new Map<string, number>())
+const peerRecency = ref<Record<string, Map<string, number>>>({})
+watch(() => game.snap?.self, (actor) => {
+  selfRecency.value = new Map(selfWatch.observe((actor ?? {}) as Record<string, unknown>))
+}, { immediate: true })
+watch(people, (list) => {
+  const next: Record<string, Map<string, number>> = {}
+  const seen = new Set<string>()
+  for (const person of list) {
+    const id = String(person.id)
+    seen.add(id)
+    let watch = peerWatches.get(id)
+    if (!watch) {
+      watch = new MarkWatch()
+      peerWatches.set(id, watch)
+    }
+    next[id] = new Map(watch.observe(person as Record<string, unknown>))
+  }
+  for (const id of [...peerWatches.keys()]) {
+    if (!seen.has(id)) peerWatches.delete(id)
+  }
+  peerRecency.value = next
+}, { immediate: true })
+watch(afar, (list) => {
+  const next = { ...peerRecency.value }
+  for (const mark of list) {
+    if (mark.kind !== 'player') continue
+    const id = 'afar:' + String(mark.id)
+    let watch = peerWatches.get(id)
+    if (!watch) {
+      watch = new MarkWatch()
+      peerWatches.set(id, watch)
+    }
+    next[id] = new Map(watch.observe(mark as Record<string, unknown>))
+  }
+  peerRecency.value = next
+}, { immediate: true })
+
+function packMarks(actor: Record<string, unknown> | null | undefined, recency?: Map<string, number> | null) {
+  return pickVisibleMarks(marksFromActor(actor), recency)
+}
+function layoutForActor(actorX: number, actorY: number, slotCount: number, mounted: boolean, titled: boolean): MarkLayout {
+  const box = estimateActorBox({ actorX, actorY, mounted, titled })
+  return layoutActionMarks({
+    sceneW: view.value.w,
+    sceneH: view.value.h,
+    actorX,
+    actorY,
+    nameplateTop: box.nameplateTop,
+    nameplateBottom: box.nameplateBottom,
+    figureBottom: box.figureBottom,
+    slotCount,
+  })
+}
+
+const selfMarkPack = computed(() => packMarks((game.snap?.self ?? {}) as Record<string, unknown>, selfRecency.value))
+const selfMarkLayout = computed(() => {
+  const point = worldToScreen(frame.value, selfWorld.value.x, selfWorld.value.y)
+  const slots = selfMarkPack.value.shown.length + (selfMarkPack.value.extra ? 1 : 0)
+  return layoutForActor(point.x, point.y, slots, !!mountId.value, !!wornTitle.value)
+})
+const selfMarkLift = computed(() => markStackLift(selfMarkLayout.value))
+const peerMarkPacks = computed(() => {
+  const out: Record<string, { shown: ReturnType<typeof packMarks>['shown']; extra: number; layout: MarkLayout; lift: number }> = {}
+  for (const spot of laidMarks.value) {
+    if (spot.kind !== 'player') continue
+    const recency = peerRecency.value[String(spot.id)] || peerRecency.value[spot.key]
+    const pack = packMarks(spot as unknown as Record<string, unknown>, recency)
+    const slots = pack.shown.length + (pack.extra ? 1 : 0)
+    const layout = layoutForActor(spot.x, spot.y, slots, !!spot.mount, !!spot.title)
+    out[spot.key] = { shown: pack.shown, extra: pack.extra, layout, lift: markStackLift(layout) }
+  }
+  return out
+})
+function peerMarks(key: string) {
+  return peerMarkPacks.value[key] ?? { shown: [], extra: 0, layout: layoutForActor(0, 0, 0, false, false), lift: 0 }
+}
+
 /** 怪物和旁边的旅人走路时换朝向。自己仍看点击后的位移。 */
 const gait = useGait(() => {
   const list: { id: string; x: number; y: number }[] = []
@@ -1329,6 +1413,34 @@ interface Spot {
   chart?: string
   wipe?: string
   star?: string
+  warm?: string
+  mug?: string
+  slab?: string
+  wine?: string
+  spread?: string
+  vane?: string
+  swish?: string
+  fan?: string
+  arrange?: string
+  bloom?: string
+  vase?: string
+  flora?: string
+  hoist?: string
+  canopy?: string
+  whisk?: string
+  parasol?: string
+  steam?: string
+  cake?: string
+  tray?: string
+  pastry?: string
+  paint?: string
+  candy?: string
+  plank?: string
+  sugar?: string
+  braid?: string
+  cord?: string
+  fray?: string
+  knot?: string
   trail?: string
 }
 
@@ -1384,7 +1496,7 @@ const spots = computed<Spot[]>(() => {
   }
   for (const person of people.value) {
     const world = person.worldX != null ? { x: Number(person.worldX), y: Number(person.worldY) } : worldOf(mapId.value, person.x, person.y)
-    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', sweep: person.sweep || '', linen: person.linen || '', well: person.well || '', slip: person.slip || '', scent: person.scent || '', bell: person.bell || '', offer: person.offer || '', greet: person.greet || '', soil: person.soil || '', twig: person.twig || '', leaf: person.leaf || '', plot: person.plot || '', ink: person.ink || '', sheet: person.sheet || '', desk: person.desk || '', say: person.say || '', wood: person.wood || '', bowl: person.bowl || '', soot: person.soot || '', kin: person.kin || '', hay: person.hay || '', mash: person.mash || '', trough: person.trough || '', oat: person.oat || '', grind: person.grind || '', sieve: person.sieve || '', quern: person.quern || '', mill: person.mill || '', needle: person.needle || '', motif: person.motif || '', frame: person.frame || '', loom: person.loom || '', blank: person.blank || '', glaze: person.glaze || '', wheel: person.wheel || '', kiln: person.kiln || '', brew: person.brew || '', pair: person.pair || '', anvil: person.anvil || '', gilt: person.gilt || '', seat: person.seat || '', drill: person.drill || '', errand: person.errand || '', lift: person.lift || '', face: person.face || '', reel: person.reel || '', kite: person.kite || '', gaze: person.gaze || '', chart: person.chart || '', wipe: person.wipe || '', star: person.star || '', trail: person.trail || '', title: person.title || '' })
+    add({ key: 'who:' + person.id, kind: 'player', name: person.name, badge: person.level ? String(person.level) : '旅', wx: world.x, wy: world.y, x: person.x, y: person.y, mapId: mapId.value, id: person.id, weapon: person.templateId, mount: person.mount || '', dye: person.dye || '', sash: person.sash || '', emote: person.emote || '', tea: person.tea || '', qin: person.qin || '', board: person.board || '', eave: person.eave || '', sweep: person.sweep || '', linen: person.linen || '', well: person.well || '', slip: person.slip || '', scent: person.scent || '', bell: person.bell || '', offer: person.offer || '', greet: person.greet || '', soil: person.soil || '', twig: person.twig || '', leaf: person.leaf || '', plot: person.plot || '', ink: person.ink || '', sheet: person.sheet || '', desk: person.desk || '', say: person.say || '', wood: person.wood || '', bowl: person.bowl || '', soot: person.soot || '', kin: person.kin || '', hay: person.hay || '', mash: person.mash || '', trough: person.trough || '', oat: person.oat || '', grind: person.grind || '', sieve: person.sieve || '', quern: person.quern || '', mill: person.mill || '', needle: person.needle || '', motif: person.motif || '', frame: person.frame || '', loom: person.loom || '', blank: person.blank || '', glaze: person.glaze || '', wheel: person.wheel || '', kiln: person.kiln || '', brew: person.brew || '', pair: person.pair || '', anvil: person.anvil || '', gilt: person.gilt || '', seat: person.seat || '', drill: person.drill || '', errand: person.errand || '', lift: person.lift || '', face: person.face || '', reel: person.reel || '', kite: person.kite || '', gaze: person.gaze || '', chart: person.chart || '', wipe: person.wipe || '', star: person.star || '', ...copyActionFields(person as Record<string, unknown>), trail: person.trail || '', title: person.title || '' })
   }
   for (const stall of stalls.value) {
     const world = stall.worldX != null ? { x: Number(stall.worldX), y: Number(stall.worldY) } : worldOf(mapId.value, stall.x, stall.y)
@@ -1392,12 +1504,12 @@ const spots = computed<Spot[]>(() => {
   }
   for (const mark of afar.value) {
     const world = mark.worldX != null ? { x: Number(mark.worldX), y: Number(mark.worldY) } : worldOf(mark.mapId, mark.x, mark.y)
-    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', sweep: mark.sweep || '', linen: mark.linen || '', well: mark.well || '', slip: mark.slip || '', scent: mark.scent || '', bell: mark.bell || '', offer: mark.offer || '', greet: mark.greet || '', soil: mark.soil || '', twig: mark.twig || '', leaf: mark.leaf || '', plot: mark.plot || '', ink: mark.ink || '', sheet: mark.sheet || '', desk: mark.desk || '', say: mark.say || '', wood: mark.wood || '', bowl: mark.bowl || '', soot: mark.soot || '', kin: mark.kin || '', hay: mark.hay || '', mash: mark.mash || '', trough: mark.trough || '', oat: mark.oat || '', grind: mark.grind || '', sieve: mark.sieve || '', quern: mark.quern || '', mill: mark.mill || '', needle: mark.needle || '', motif: mark.motif || '', frame: mark.frame || '', loom: mark.loom || '', blank: mark.blank || '', glaze: mark.glaze || '', wheel: mark.wheel || '', kiln: mark.kiln || '', brew: mark.brew || '', pair: mark.pair || '', anvil: mark.anvil || '', gilt: mark.gilt || '', seat: mark.seat || '', drill: mark.drill || '', errand: mark.errand || '', lift: mark.lift || '', face: mark.face || '', reel: mark.reel || '', kite: mark.kite || '', gaze: mark.gaze || '', chart: mark.chart || '', wipe: mark.wipe || '', star: mark.star || '', trail: mark.trail || '', title: mark.title || '' })
+    add({ key: 'afar:' + mark.id, kind: mark.kind, name: mark.name, badge: plateBadge(mark.kind, mark), wx: world.x, wy: world.y, x: mark.x, y: mark.y, mapId: mark.mapId, id: mark.id, stallId: mark.stallId, sign: mark.sign || '', templateId: mark.templateId, role: mark.role, weapon: mark.kind === 'player' ? mark.templateId : undefined, mount: mark.mount || '', dye: mark.dye || '', sash: mark.sash || '', emote: mark.emote || '', tea: mark.tea || '', qin: mark.qin || '', board: mark.board || '', eave: mark.eave || '', sweep: mark.sweep || '', linen: mark.linen || '', well: mark.well || '', slip: mark.slip || '', scent: mark.scent || '', bell: mark.bell || '', offer: mark.offer || '', greet: mark.greet || '', soil: mark.soil || '', twig: mark.twig || '', leaf: mark.leaf || '', plot: mark.plot || '', ink: mark.ink || '', sheet: mark.sheet || '', desk: mark.desk || '', say: mark.say || '', wood: mark.wood || '', bowl: mark.bowl || '', soot: mark.soot || '', kin: mark.kin || '', hay: mark.hay || '', mash: mark.mash || '', trough: mark.trough || '', oat: mark.oat || '', grind: mark.grind || '', sieve: mark.sieve || '', quern: mark.quern || '', mill: mark.mill || '', needle: mark.needle || '', motif: mark.motif || '', frame: mark.frame || '', loom: mark.loom || '', blank: mark.blank || '', glaze: mark.glaze || '', wheel: mark.wheel || '', kiln: mark.kiln || '', brew: mark.brew || '', pair: mark.pair || '', anvil: mark.anvil || '', gilt: mark.gilt || '', seat: mark.seat || '', drill: mark.drill || '', errand: mark.errand || '', lift: mark.lift || '', face: mark.face || '', reel: mark.reel || '', kite: mark.kite || '', gaze: mark.gaze || '', chart: mark.chart || '', wipe: mark.wipe || '', star: mark.star || '', ...copyActionFields(mark as Record<string, unknown>), trail: mark.trail || '', title: mark.title || '' })
   }
   return list
 })
 
-const laid = computed(() => {
+const laidMarks = computed(() => {
   const marks = spots.value.map((spot) => ({ ...spot, ...worldToScreen(frame.value, spot.wx, spot.wy) }))
   for (let pass = 0; pass < 8; pass++) {
     for (let i = 0; i < marks.length; i++) {
@@ -1419,11 +1531,18 @@ const laid = computed(() => {
       }
     }
   }
-  const at: Record<string, { left: string; top: string }> = {}
   for (const mark of marks) {
+    mark.x = Math.min(frame.value.viewW - 8, Math.max(8, mark.x))
+    mark.y = Math.min(frame.value.viewH - 8, Math.max(8, mark.y))
+  }
+  return marks
+})
+const laid = computed(() => {
+  const at: Record<string, { left: string; top: string }> = {}
+  for (const mark of laidMarks.value) {
     at[mark.key] = {
-      left: `${Math.min(frame.value.viewW - 8, Math.max(8, mark.x))}px`,
-      top: `${Math.min(frame.value.viewH - 8, Math.max(8, mark.y))}px`,
+      left: `${mark.x}px`,
+      top: `${mark.y}px`,
     }
   }
   return at
@@ -2002,133 +2121,9 @@ const floats = computed(() => {
     </div>
     <span v-if="clickFx" :key="clickFx.id" class="click-fx" :style="{ left: clickFx.x + 'px', top: clickFx.y + 'px' }" />
     <div v-if="veilKey" :key="veilKey" class="map-veil" />
-    <div class="pin you" :class="{ step: walking, cast: casting, mounted: !!mountId }" :style="pinWorld(selfWorld.x, selfWorld.y)">
+    <div class="pin you" :class="{ step: walking, cast: casting, mounted: !!mountId }" :style="{ ...pinWorld(selfWorld.x, selfWorld.y), '--mark-stack': selfMarkLift + 'px' }">
       <span v-if="selfEmote && emoteLabel(selfEmote)" class="emote-bubble">{{ emoteLabel(selfEmote) }}</span>
       <span v-if="selfTea" class="emote-bubble tea-mark">{{ selfTea }}</span>
-      <span v-if="selfQin || selfBoard || selfEave" class="lane-marks">
-        <span v-if="selfQin" class="emote-bubble">{{ selfQin }}</span>
-        <span v-if="selfBoard" class="emote-bubble">{{ selfBoard }}</span>
-        <span v-if="selfEave" class="emote-bubble">{{ selfEave }}</span>
-      </span>
-      <span v-if="selfSweep || selfLinen || selfWell || selfSlip" class="yard-marks">
-        <span v-if="selfSweep" class="emote-bubble">{{ selfSweep }}</span>
-        <span v-if="selfLinen" class="emote-bubble">{{ selfLinen }}</span>
-        <span v-if="selfWell" class="emote-bubble">{{ selfWell }}</span>
-        <span v-if="selfSlip" class="emote-bubble">{{ selfSlip }}</span>
-      </span>
-      <span v-if="selfScent || selfBell || selfOffer || selfGreet" class="niche-marks">
-        <span v-if="selfScent" class="emote-bubble">{{ selfScent }}</span>
-        <span v-if="selfBell" class="emote-bubble">{{ selfBell }}</span>
-        <span v-if="selfOffer" class="emote-bubble">{{ selfOffer }}</span>
-        <span v-if="selfGreet" class="emote-bubble">{{ selfGreet }}</span>
-      </span>
-      <span v-if="selfSoil || selfTwig || selfLeaf || selfPlot" class="bed-marks">
-        <span v-if="selfSoil" class="emote-bubble">{{ selfSoil }}</span>
-        <span v-if="selfTwig" class="emote-bubble">{{ selfTwig }}</span>
-        <span v-if="selfLeaf" class="emote-bubble">{{ selfLeaf }}</span>
-        <span v-if="selfPlot" class="emote-bubble">{{ selfPlot }}</span>
-      </span>
-      <span v-if="selfInk || selfSheet || selfDesk || selfSay" class="hall-marks">
-        <span v-if="selfInk" class="emote-bubble">{{ selfInk }}</span>
-        <span v-if="selfSheet" class="emote-bubble">{{ selfSheet }}</span>
-        <span v-if="selfDesk" class="emote-bubble">{{ selfDesk }}</span>
-        <span v-if="selfSay" class="emote-bubble">{{ selfSay }}</span>
-      </span>
-      <span v-if="selfWood || selfBowl || selfSoot || selfKin" class="stove-marks">
-        <span v-if="selfWood" class="emote-bubble">{{ selfWood }}</span>
-        <span v-if="selfBowl" class="emote-bubble">{{ selfBowl }}</span>
-        <span v-if="selfSoot" class="emote-bubble">{{ selfSoot }}</span>
-        <span v-if="selfKin" class="emote-bubble">{{ selfKin }}</span>
-      </span>
-      <span v-if="selfHay || selfMash || selfTrough || selfOat" class="crib-marks">
-        <span v-if="selfHay" class="emote-bubble">{{ selfHay }}</span>
-        <span v-if="selfMash" class="emote-bubble">{{ selfMash }}</span>
-        <span v-if="selfTrough" class="emote-bubble">{{ selfTrough }}</span>
-        <span v-if="selfOat" class="emote-bubble">{{ selfOat }}</span>
-      </span>
-      <span v-if="selfGrind || selfSieve || selfQuern || selfMill" class="mill-marks">
-        <span v-if="selfGrind" class="emote-bubble">{{ selfGrind }}</span>
-        <span v-if="selfSieve" class="emote-bubble">{{ selfSieve }}</span>
-        <span v-if="selfQuern" class="emote-bubble">{{ selfQuern }}</span>
-        <span v-if="selfMill" class="emote-bubble">{{ selfMill }}</span>
-      </span>
-      <span v-if="selfNeedle || selfMotif || selfFrame || selfLoom" class="loom-marks">
-        <span v-if="selfNeedle" class="emote-bubble">{{ selfNeedle }}</span>
-        <span v-if="selfMotif" class="emote-bubble">{{ selfMotif }}</span>
-        <span v-if="selfFrame" class="emote-bubble">{{ selfFrame }}</span>
-        <span v-if="selfLoom" class="emote-bubble">{{ selfLoom }}</span>
-      </span>
-      <span v-if="selfBlank || selfGlaze || selfWheel || selfKiln" class="kiln-marks">
-        <span v-if="selfBlank" class="emote-bubble">{{ selfBlank }}</span>
-        <span v-if="selfGlaze" class="emote-bubble">{{ selfGlaze }}</span>
-        <span v-if="selfWheel" class="emote-bubble">{{ selfWheel }}</span>
-        <span v-if="selfKiln" class="emote-bubble">{{ selfKiln }}</span>
-      </span>
-      <span v-if="selfBrew || selfPair || selfAnvil || selfGilt" class="ridge-marks">
-        <span v-if="selfBrew" class="emote-bubble">{{ selfBrew }}</span>
-        <span v-if="selfPair" class="emote-bubble">{{ selfPair }}</span>
-        <span v-if="selfAnvil" class="emote-bubble">{{ selfAnvil }}</span>
-        <span v-if="selfGilt" class="emote-bubble">{{ selfGilt }}</span>
-      </span>
-      <span v-if="selfSeat || selfDrill || selfErrand" class="school-marks">
-        <span v-if="selfSeat" class="emote-bubble">{{ selfSeat }}</span>
-        <span v-if="selfDrill" class="emote-bubble">{{ selfDrill }}</span>
-        <span v-if="selfErrand" class="emote-bubble">{{ selfErrand }}</span>
-      </span>
-      <span v-if="selfLift || selfFace || selfReel || selfKite" class="kite-marks">
-        <span v-if="selfLift" class="emote-bubble">{{ selfLift }}</span>
-        <span v-if="selfFace" class="emote-bubble">{{ selfFace }}</span>
-        <span v-if="selfReel" class="emote-bubble">{{ selfReel }}</span>
-        <span v-if="selfKite" class="emote-bubble">{{ selfKite }}</span>
-      </span>
-      <span v-if="selfGaze || selfChart || selfWipe || selfStar" class="star-marks">
-        <span v-if="selfGaze" class="emote-bubble">{{ selfGaze }}</span>
-        <span v-if="selfChart" class="emote-bubble">{{ selfChart }}</span>
-        <span v-if="selfWipe" class="emote-bubble">{{ selfWipe }}</span>
-        <span v-if="selfStar" class="emote-bubble">{{ selfStar }}</span>
-      </span>
-      <span v-if="selfWarm || selfMug || selfSlab || selfWine" class="wine-marks">
-        <span v-if="selfWarm" class="emote-bubble">{{ selfWarm }}</span>
-        <span v-if="selfMug" class="emote-bubble">{{ selfMug }}</span>
-        <span v-if="selfSlab" class="emote-bubble">{{ selfSlab }}</span>
-        <span v-if="selfWine" class="emote-bubble">{{ selfWine }}</span>
-      </span>
-      <span v-if="selfSpread || selfVane || selfSwish || selfFan" class="fan-marks">
-        <span v-if="selfSpread" class="emote-bubble">{{ selfSpread }}</span>
-        <span v-if="selfVane" class="emote-bubble">{{ selfVane }}</span>
-        <span v-if="selfSwish" class="emote-bubble">{{ selfSwish }}</span>
-        <span v-if="selfFan" class="emote-bubble">{{ selfFan }}</span>
-      </span>
-      <span v-if="selfArrange || selfBloom || selfVase || selfFlora" class="flora-marks">
-        <span v-if="selfArrange" class="emote-bubble">{{ selfArrange }}</span>
-        <span v-if="selfBloom" class="emote-bubble">{{ selfBloom }}</span>
-        <span v-if="selfVase" class="emote-bubble">{{ selfVase }}</span>
-        <span v-if="selfFlora" class="emote-bubble">{{ selfFlora }}</span>
-      </span>
-      <span v-if="selfHoist || selfCanopy || selfWhisk || selfParasol" class="parasol-marks">
-        <span v-if="selfHoist" class="emote-bubble">{{ selfHoist }}</span>
-        <span v-if="selfCanopy" class="emote-bubble">{{ selfCanopy }}</span>
-        <span v-if="selfWhisk" class="emote-bubble">{{ selfWhisk }}</span>
-        <span v-if="selfParasol" class="emote-bubble">{{ selfParasol }}</span>
-      </span>
-      <span v-if="selfSteam || selfCake || selfTray || selfPastry" class="pastry-marks">
-        <span v-if="selfSteam" class="emote-bubble">{{ selfSteam }}</span>
-        <span v-if="selfCake" class="emote-bubble">{{ selfCake }}</span>
-        <span v-if="selfTray" class="emote-bubble">{{ selfTray }}</span>
-        <span v-if="selfPastry" class="emote-bubble">{{ selfPastry }}</span>
-      </span>
-      <span v-if="selfPaint || selfCandy || selfPlank || selfSugar" class="sugar-marks">
-        <span v-if="selfPaint" class="emote-bubble">{{ selfPaint }}</span>
-        <span v-if="selfCandy" class="emote-bubble">{{ selfCandy }}</span>
-        <span v-if="selfPlank" class="emote-bubble">{{ selfPlank }}</span>
-        <span v-if="selfSugar" class="emote-bubble">{{ selfSugar }}</span>
-      </span>
-      <span v-if="selfBraid || selfCord || selfFray || selfKnot" class="knot-marks">
-        <span v-if="selfBraid" class="emote-bubble">{{ selfBraid }}</span>
-        <span v-if="selfCord" class="emote-bubble">{{ selfCord }}</span>
-        <span v-if="selfFray" class="emote-bubble">{{ selfFray }}</span>
-        <span v-if="selfKnot" class="emote-bubble">{{ selfKnot }}</span>
-      </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
@@ -2138,6 +2133,21 @@ const floats = computed(() => {
         <ActorFigure :look="selfLook" :facing="facing" :step="walking" />
       </span>
     </div>
+    <ActorActionMarks
+      v-if="selfMarkPack.shown.length || selfMarkPack.extra"
+      actor-key="self"
+      :marks="selfMarkPack.shown"
+      :extra="selfMarkPack.extra"
+      :layout="selfMarkLayout"
+    />
+    <ActorActionMarks
+      v-for="spot in laidMarks.filter((item) => item.kind === 'player' && (peerMarks(item.key).shown.length || peerMarks(item.key).extra))"
+      :key="'marks:' + spot.key"
+      :actor-key="spot.key"
+      :marks="peerMarks(spot.key).shown"
+      :extra="peerMarks(spot.key).extra"
+      :layout="peerMarks(spot.key).layout"
+    />
     <div v-if="dest" class="pin dest" :style="pinWorld(dest.x, dest.y)">去</div>
     <span
       v-for="hit in floats"
@@ -2162,7 +2172,7 @@ const floats = computed(() => {
         offer: spot.npc && (markOf(spot.npc) === 'offer' || markOf(spot.npc) === 'talk'),
         seam: spot.mapId !== mapId,
       }"
-      :style="at(spot.key)"
+      :style="spot.kind === 'player' ? { ...at(spot.key), '--mark-stack': peerMarks(spot.key).lift + 'px' } : at(spot.key)"
       @click="openSpot(spot)"
     >
       <span v-if="spot.title" class="plate-title">{{ spot.title }}</span>
@@ -2177,130 +2187,6 @@ const floats = computed(() => {
       <small v-if="spot.kind === 'stall' && spot.sign" class="stall-sign">{{ spot.sign }}</small>
       <span v-if="spot.emote && emoteLabel(spot.emote)" class="emote-bubble">{{ emoteLabel(spot.emote) }}</span>
       <span v-if="spot.tea" class="emote-bubble tea-mark">{{ spot.tea }}</span>
-      <span v-if="spot.qin || spot.board || spot.eave" class="lane-marks">
-        <span v-if="spot.qin" class="emote-bubble">{{ spot.qin }}</span>
-        <span v-if="spot.board" class="emote-bubble">{{ spot.board }}</span>
-        <span v-if="spot.eave" class="emote-bubble">{{ spot.eave }}</span>
-      </span>
-      <span v-if="spot.sweep || spot.linen || spot.well || spot.slip" class="yard-marks">
-        <span v-if="spot.sweep" class="emote-bubble">{{ spot.sweep }}</span>
-        <span v-if="spot.linen" class="emote-bubble">{{ spot.linen }}</span>
-        <span v-if="spot.well" class="emote-bubble">{{ spot.well }}</span>
-        <span v-if="spot.slip" class="emote-bubble">{{ spot.slip }}</span>
-      </span>
-      <span v-if="spot.scent || spot.bell || spot.offer || spot.greet" class="niche-marks">
-        <span v-if="spot.scent" class="emote-bubble">{{ spot.scent }}</span>
-        <span v-if="spot.bell" class="emote-bubble">{{ spot.bell }}</span>
-        <span v-if="spot.offer" class="emote-bubble">{{ spot.offer }}</span>
-        <span v-if="spot.greet" class="emote-bubble">{{ spot.greet }}</span>
-      </span>
-      <span v-if="spot.soil || spot.twig || spot.leaf || spot.plot" class="bed-marks">
-        <span v-if="spot.soil" class="emote-bubble">{{ spot.soil }}</span>
-        <span v-if="spot.twig" class="emote-bubble">{{ spot.twig }}</span>
-        <span v-if="spot.leaf" class="emote-bubble">{{ spot.leaf }}</span>
-        <span v-if="spot.plot" class="emote-bubble">{{ spot.plot }}</span>
-      </span>
-      <span v-if="spot.ink || spot.sheet || spot.desk || spot.say" class="hall-marks">
-        <span v-if="spot.ink" class="emote-bubble">{{ spot.ink }}</span>
-        <span v-if="spot.sheet" class="emote-bubble">{{ spot.sheet }}</span>
-        <span v-if="spot.desk" class="emote-bubble">{{ spot.desk }}</span>
-        <span v-if="spot.say" class="emote-bubble">{{ spot.say }}</span>
-      </span>
-      <span v-if="spot.hay || spot.mash || spot.trough || spot.oat" class="crib-marks">
-        <span v-if="spot.hay" class="emote-bubble">{{ spot.hay }}</span>
-        <span v-if="spot.mash" class="emote-bubble">{{ spot.mash }}</span>
-        <span v-if="spot.trough" class="emote-bubble">{{ spot.trough }}</span>
-        <span v-if="spot.oat" class="emote-bubble">{{ spot.oat }}</span>
-      </span>
-      <span v-if="spot.grind || spot.sieve || spot.quern || spot.mill" class="mill-marks">
-        <span v-if="spot.grind" class="emote-bubble">{{ spot.grind }}</span>
-        <span v-if="spot.sieve" class="emote-bubble">{{ spot.sieve }}</span>
-        <span v-if="spot.quern" class="emote-bubble">{{ spot.quern }}</span>
-        <span v-if="spot.mill" class="emote-bubble">{{ spot.mill }}</span>
-      </span>
-      <span v-if="spot.needle || spot.motif || spot.frame || spot.loom" class="loom-marks">
-        <span v-if="spot.needle" class="emote-bubble">{{ spot.needle }}</span>
-        <span v-if="spot.motif" class="emote-bubble">{{ spot.motif }}</span>
-        <span v-if="spot.frame" class="emote-bubble">{{ spot.frame }}</span>
-        <span v-if="spot.loom" class="emote-bubble">{{ spot.loom }}</span>
-      </span>
-      <span v-if="spot.blank || spot.glaze || spot.wheel || spot.kiln" class="kiln-marks">
-        <span v-if="spot.blank" class="emote-bubble">{{ spot.blank }}</span>
-        <span v-if="spot.glaze" class="emote-bubble">{{ spot.glaze }}</span>
-        <span v-if="spot.wheel" class="emote-bubble">{{ spot.wheel }}</span>
-        <span v-if="spot.kiln" class="emote-bubble">{{ spot.kiln }}</span>
-      </span>
-      <span v-if="spot.brew || spot.pair || spot.anvil || spot.gilt" class="ridge-marks">
-        <span v-if="spot.brew" class="emote-bubble">{{ spot.brew }}</span>
-        <span v-if="spot.pair" class="emote-bubble">{{ spot.pair }}</span>
-        <span v-if="spot.anvil" class="emote-bubble">{{ spot.anvil }}</span>
-        <span v-if="spot.gilt" class="emote-bubble">{{ spot.gilt }}</span>
-      </span>
-      <span v-if="spot.seat || spot.drill || spot.errand" class="school-marks">
-        <span v-if="spot.seat" class="emote-bubble">{{ spot.seat }}</span>
-        <span v-if="spot.drill" class="emote-bubble">{{ spot.drill }}</span>
-        <span v-if="spot.errand" class="emote-bubble">{{ spot.errand }}</span>
-      </span>
-      <span v-if="spot.lift || spot.face || spot.reel || spot.kite" class="kite-marks">
-        <span v-if="spot.lift" class="emote-bubble">{{ spot.lift }}</span>
-        <span v-if="spot.face" class="emote-bubble">{{ spot.face }}</span>
-        <span v-if="spot.reel" class="emote-bubble">{{ spot.reel }}</span>
-        <span v-if="spot.kite" class="emote-bubble">{{ spot.kite }}</span>
-      </span>
-      <span v-if="spot.gaze || spot.chart || spot.wipe || spot.star" class="star-marks">
-        <span v-if="spot.gaze" class="emote-bubble">{{ spot.gaze }}</span>
-        <span v-if="spot.chart" class="emote-bubble">{{ spot.chart }}</span>
-        <span v-if="spot.wipe" class="emote-bubble">{{ spot.wipe }}</span>
-        <span v-if="spot.star" class="emote-bubble">{{ spot.star }}</span>
-      </span>
-      <span v-if="spot.warm || spot.mug || spot.slab || spot.wine" class="wine-marks">
-        <span v-if="spot.warm" class="emote-bubble">{{ spot.warm }}</span>
-        <span v-if="spot.mug" class="emote-bubble">{{ spot.mug }}</span>
-        <span v-if="spot.slab" class="emote-bubble">{{ spot.slab }}</span>
-        <span v-if="spot.wine" class="emote-bubble">{{ spot.wine }}</span>
-      </span>
-      <span v-if="spot.spread || spot.vane || spot.swish || spot.fan" class="fan-marks">
-        <span v-if="spot.spread" class="emote-bubble">{{ spot.spread }}</span>
-        <span v-if="spot.vane" class="emote-bubble">{{ spot.vane }}</span>
-        <span v-if="spot.swish" class="emote-bubble">{{ spot.swish }}</span>
-        <span v-if="spot.fan" class="emote-bubble">{{ spot.fan }}</span>
-      </span>
-      <span v-if="spot.arrange || spot.bloom || spot.vase || spot.flora" class="flora-marks">
-        <span v-if="spot.arrange" class="emote-bubble">{{ spot.arrange }}</span>
-        <span v-if="spot.bloom" class="emote-bubble">{{ spot.bloom }}</span>
-        <span v-if="spot.vase" class="emote-bubble">{{ spot.vase }}</span>
-        <span v-if="spot.flora" class="emote-bubble">{{ spot.flora }}</span>
-      </span>
-      <span v-if="spot.hoist || spot.canopy || spot.whisk || spot.parasol" class="parasol-marks">
-        <span v-if="spot.hoist" class="emote-bubble">{{ spot.hoist }}</span>
-        <span v-if="spot.canopy" class="emote-bubble">{{ spot.canopy }}</span>
-        <span v-if="spot.whisk" class="emote-bubble">{{ spot.whisk }}</span>
-        <span v-if="spot.parasol" class="emote-bubble">{{ spot.parasol }}</span>
-      </span>
-      <span v-if="spot.steam || spot.cake || spot.tray || spot.pastry" class="pastry-marks">
-        <span v-if="spot.steam" class="emote-bubble">{{ spot.steam }}</span>
-        <span v-if="spot.cake" class="emote-bubble">{{ spot.cake }}</span>
-        <span v-if="spot.tray" class="emote-bubble">{{ spot.tray }}</span>
-        <span v-if="spot.pastry" class="emote-bubble">{{ spot.pastry }}</span>
-      </span>
-      <span v-if="spot.paint || spot.candy || spot.plank || spot.sugar" class="sugar-marks">
-        <span v-if="spot.paint" class="emote-bubble">{{ spot.paint }}</span>
-        <span v-if="spot.candy" class="emote-bubble">{{ spot.candy }}</span>
-        <span v-if="spot.plank" class="emote-bubble">{{ spot.plank }}</span>
-        <span v-if="spot.sugar" class="emote-bubble">{{ spot.sugar }}</span>
-      </span>
-      <span v-if="spot.braid || spot.cord || spot.fray || spot.knot" class="knot-marks">
-        <span v-if="spot.braid" class="emote-bubble">{{ spot.braid }}</span>
-        <span v-if="spot.cord" class="emote-bubble">{{ spot.cord }}</span>
-        <span v-if="spot.fray" class="emote-bubble">{{ spot.fray }}</span>
-        <span v-if="spot.knot" class="emote-bubble">{{ spot.knot }}</span>
-      </span>
-      <span v-if="spot.wood || spot.bowl || spot.soot || spot.kin" class="stove-marks">
-        <span v-if="spot.wood" class="emote-bubble">{{ spot.wood }}</span>
-        <span v-if="spot.bowl" class="emote-bubble">{{ spot.bowl }}</span>
-        <span v-if="spot.soot" class="emote-bubble">{{ spot.soot }}</span>
-        <span v-if="spot.kin" class="emote-bubble">{{ spot.kin }}</span>
-      </span>
       <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇', 'flora-lean': spot.flora === '问', 'parasol-tilt': spot.parasol === '问', 'pastry-lean': spot.pastry === '问', 'sugar-lean': spot.sugar === '问', 'knot-lean': spot.knot === '问' }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />

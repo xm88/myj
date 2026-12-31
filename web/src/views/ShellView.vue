@@ -274,6 +274,7 @@ const panels = [
   ['flora', '花铺'],
   ['parasol', '伞铺'],
   ['pastry', '糕饼铺'],
+  ['sugar', '糖画摊'],
   ['merit', '功绩'],
   ['trail', '引路'],
   ['dungeon', '遗迹'],
@@ -559,6 +560,7 @@ const fanLabel = computed(() => (game.profile?.fan?.spread?.today ? '扇庄' : '
 const floraLabel = computed(() => (game.profile?.flora?.arrange?.today ? '花铺' : '插花'))
 const parasolLabel = computed(() => (game.profile?.parasol?.hoist?.today ? '伞铺' : '撑伞'))
 const pastryLabel = computed(() => (game.profile?.pastry?.steam?.today ? '糕饼铺' : '蒸糕'))
+const sugarLabel = computed(() => (game.profile?.sugar?.paint?.today ? '糖画摊' : '画糖'))
 const veilName = computed(() => seasonVeil(game.profile?.veils, mapId.value, String(game.profile?.period || ''))?.name || '')
 const trailLabel = computed(() => {
   const trail = game.profile?.trail
@@ -676,6 +678,7 @@ onBeforeUnmount(() => {
           <button type="button" :class="{ on: game.panel === 'flora' }" @click="toggle('flora')">{{ floraLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'parasol' }" @click="toggle('parasol')">{{ parasolLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'pastry' }" @click="toggle('pastry')">{{ pastryLabel }}</button>
+          <button type="button" :class="{ on: game.panel === 'sugar' }" @click="toggle('sugar')">{{ sugarLabel }}</button>
           <button type="button" :class="{ on: game.panel === 'trail' }" @click="toggle('trail')">{{ trailLabel }}</button>
         </div>
         <div v-if="tracked.length" class="quest-track">
@@ -820,6 +823,7 @@ onBeforeUnmount(() => {
         <p>星落镇北屋东侧的花铺可以插一瓶花，换一枝现成的兰、菊或梅，拂一下瓶台，或问一声花。可以自己问，也可以请已经在镇上的好友。花不进背包，也不进衣橱。插花不是插枝。拂瓶不扫阶。酒肆仍在北屋西侧，鸢场仍在北屋北边，西圃仍在西边。系统开了「减少动态效果」时，花不晃，瓶不移，瓶尘不扬，人也不侧，花、瓶和字还在。</p>
         <p>星落镇北屋北边西头的伞铺可以撑一把伞，换一把现成的油伞、竹伞或青伞，拂一下伞台，或问一声伞。可以自己问，也可以请已经在镇上的好友。伞不进背包，也不进衣橱。撑伞不是起鸢。拂伞不扫阶。鸢场仍在北屋北边靠东，花铺仍在北屋东侧，酒肆仍在北屋西侧。系统开了「减少动态效果」时，伞不晃，伞不移，伞尘不扬，人也不侧，伞和字还在。</p>
         <p>星落镇北面、石龛南边和北坪北边之间的糕饼铺可以蒸一块糕，换一块现成的糖糕、枣糕或桂糕，拂一下屉台，或问一声糕。可以自己问，也可以请已经在镇上的好友。糕不进背包，也不进衣橱。蒸糕不是温粥，也不是温酒。拂屉不扫阶。龛前仍在镇北石龛，北坪仍在广场北边，南灶仍在南边。系统开了「减少动态效果」时，糕不冒热气，糕不移，屉尘不扬，人也不侧，糕和字还在。</p>
+        <p>星落镇东北屋北边东头、师席东侧和星台西侧之间的糖画摊可以画一块糖，换一块现成的龙糖、凤糖或鱼糖，拂一下糖板，或问一声糖。可以自己问，也可以请已经在镇上的好友。糖不进背包，也不进衣橱。画糖不是蒸糕，也不是温酒。拂板不扫阶。师席仍在东北屋北边，星台仍在东北屋东侧，糕饼铺仍在北面。系统开了「减少动态效果」时，糖丝不牵，糖不移，板尘不扬，人也不侧，糖和字还在。</p>
         <p>下面一排还有任务、图鉴、道具、灵兽、公会、坐骑和遗迹门槛。图鉴里是旅迹、遇见过的异兽、契约过的灵兽，以及踏过的地方。聊天分当前、世界、队伍、公会，传闻和系统只看不发。点别的旅人「交谈」，会在当前频道叫他。</p>
       </section>
       </Transition>

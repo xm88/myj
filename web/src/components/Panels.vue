@@ -128,6 +128,7 @@ const titles: Record<string, string> = {
   fan: '扇庄',
   flora: '花铺',
   parasol: '伞铺',
+  pastry: '糕饼铺',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -203,6 +204,7 @@ const kicker = computed(() => {
     fan: '星落镇东北屋西侧开一面扇、换一面、拂一下扇，或问一声扇',
     flora: '星落镇北屋东侧插一瓶花、换一枝、拂一下瓶，或问一声花',
     parasol: '星落镇北屋北边西头撑一把伞、换一把、拂一下伞，或问一声伞',
+    pastry: '星落镇北面蒸一块糕、换一块、拂一下屉，或问一声糕',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -477,6 +479,12 @@ const parasolPick = ref('still')
 const parasolWithPick = ref('share')
 const parasolName = ref('')
 const parasolMode = ref<'alone' | 'with'>('alone')
+const pastryTab = ref<'steam' | 'cake' | 'tray' | 'ask'>('steam')
+const cakePick = ref('sugar')
+const pastryPick = ref('still')
+const pastryWithPick = ref('share')
+const pastryName = ref('')
+const pastryMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -1129,6 +1137,41 @@ function askParasol() {
     return
   }
   void game.act('/api/parasol', { id: parasolPick.value })
+}
+
+const pastryCakeRows = computed(() => (game.profile?.pastry?.cake?.cakes ?? []) as { id: string; name: string; color?: string; text: string }[])
+const pastryAloneLines = computed(() => (game.profile?.pastry?.ask?.alone ?? []) as { id: string; text: string }[])
+const pastryWithLines = computed(() => (game.profile?.pastry?.ask?.with ?? []) as { id: string; text: string }[])
+const steamToday = computed(() => Boolean(game.profile?.pastry?.steam?.today))
+const cakeToday = computed(() => Boolean(game.profile?.pastry?.cake?.today))
+const steamFull = computed(() => Number(game.profile?.pastry?.steam?.count || 0) >= Number(game.profile?.pastry?.steam?.cap || 6))
+const cakeFull = computed(() => Number(game.profile?.pastry?.cake?.count || 0) >= Number(game.profile?.pastry?.cake?.cap || 6))
+const trayLeft = computed(() => Math.max(0, Number(game.profile?.pastry?.tray?.until || 0) - clock.value))
+const trayReadyNow = computed(() => trayLeft.value <= 0)
+const pastryLeft = computed(() => Math.max(0, Number(game.profile?.pastry?.ask?.until || 0) - clock.value))
+const pastryReadyNow = computed(() => pastryLeft.value <= 0)
+const steamRows = computed(() => (game.profile?.pastry?.steam?.rows ?? []) as { name?: string }[])
+const shownCakes = computed(() => (game.profile?.pastry?.cake?.rows ?? []) as { name?: string; cakeName?: string }[])
+
+function walkPastry(kind: 'steam' | 'cake' | 'tray' | 'ask') {
+  const spot = game.profile?.pastry?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setPastryCake() {
+  if (cakeToday.value || cakeFull.value) return
+  void game.act('/api/cake', { id: cakePick.value })
+}
+
+function askPastry() {
+  if (!pastryReadyNow.value) return
+  if (pastryMode.value === 'with') {
+    if (!pastryName.value.trim()) return
+    void game.act('/api/pastry', { id: pastryWithPick.value, name: pastryName.value.trim() })
+    return
+  }
+  void game.act('/api/pastry', { id: pastryPick.value })
 }
 
 function askStove() {
@@ -3971,6 +4014,118 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkParasol('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!parasolReadyNow || !onTownLane || (parasolMode === 'with' && !parasolName.trim())" @click="askParasol">问伞</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'pastry'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: pastryTab === 'steam' }" @click="pastryTab = 'steam'">蒸糕</button>
+          <button type="button" :class="{ on: pastryTab === 'cake' }" @click="pastryTab = 'cake'">换糕</button>
+          <button type="button" :class="{ on: pastryTab === 'tray' }" @click="pastryTab = 'tray'">拂屉</button>
+          <button type="button" :class="{ on: pastryTab === 'ask' }" @click="pastryTab = 'ask'">问糕</button>
+        </div>
+        <template v-if="pastryTab === 'steam'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <ellipse cx="44" cy="46" rx="22" ry="8" fill="#c4a484" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M24 42 Q44 18 64 42" fill="#e2c48a" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M36 28 Q40 20 44 28 M48 26 Q52 18 56 26" stroke="#f4ead4" stroke-width="1.4" fill="none" />
+            </svg>
+            <div>
+              <h3>蒸一块</h3>
+              <p class="lede">一天一次，人要站在星落镇北面的糕笼上。糕不进背包，也不涨采集熟练。温粥仍在南灶，温酒仍在北屋西侧。</p>
+              <p class="lede">笼上现在 {{ game.profile?.pastry?.steam?.count || 0 }}/{{ game.profile?.pastry?.steam?.cap || 6 }} 处。{{ steamToday ? '今天已经蒸过了。' : steamFull ? '笼上已经满了，等下一天。' : '今天还可以蒸一块。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkPastry('steam')">走到糕笼</button>
+            <button type="button" class="btn lantern" :disabled="steamToday || steamFull || !onTownLane" @click="game.act('/api/steam')">蒸糕</button>
+          </div>
+          <p v-if="!steamRows.length" class="empty">糕笼上这会儿还是空的。</p>
+          <div v-for="(row, index) in steamRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 蒸过</small></span>
+          </div>
+        </template>
+        <template v-else-if="pastryTab === 'cake'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <rect x="16" y="28" width="16" height="12" rx="3" fill="#e2c48a" stroke="#6b4423" stroke-width="1.3" />
+              <rect x="36" y="24" width="16" height="12" rx="3" fill="#c47a5a" stroke="#6b4423" stroke-width="1.3" />
+              <rect x="56" y="30" width="16" height="12" rx="3" fill="#e7d7a0" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M14 48 H74" stroke="#6b4423" stroke-width="1.6" />
+            </svg>
+            <div>
+              <h3>换一块</h3>
+              <p class="lede">只在星落镇北面的糕案。三块都是现成的，不能自己写。不进背包，也不进衣橱。温粥仍在南灶。</p>
+              <p class="lede">案上现在 {{ game.profile?.pastry?.cake?.count || 0 }}/{{ game.profile?.pastry?.cake?.cap || 6 }} 块。{{ cakeToday ? '今天已经换过了。' : cakeFull ? '案上已经满了，等下一天。' : '今天还可以换一块。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="cake in pastryCakeRows" :key="cake.id" class="item" :class="{ on: cakePick === cake.id }">
+            <span><i class="swatch" :style="{ background: cake.color || '#e2c48a' }" />{{ cake.name }}<small> · {{ cake.text }}</small></span>
+            <button type="button" class="btn light" @click="cakePick = cake.id">选这块</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkPastry('cake')">走到糕案</button>
+            <button type="button" class="btn lantern" :disabled="cakeToday || cakeFull || !onTownLane" @click="setPastryCake">换上</button>
+          </div>
+          <p v-if="!shownCakes.length" class="empty">糕案上这会儿还是空的。</p>
+          <div v-for="(cake, index) in shownCakes" :key="index" class="item">
+            <span>{{ cake.name || '旅人' }}<small> · {{ cake.cakeName || '糕' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="pastryTab === 'tray'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 44 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <ellipse cx="44" cy="34" rx="16" ry="6" fill="#e2c48a" stroke="#6b4423" stroke-width="1.4" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇北面的屉台。不扫阶，不拂灶，也不拂伞。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ trayReadyNow ? '屉歇好了。' : '屉还没拂完，再等 ' + Math.ceil(trayLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkPastry('tray')">走到屉台</button>
+            <button type="button" class="btn lantern" :disabled="!trayReadyNow || !onTownLane" @click="game.act('/api/tray')">拂屉</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <rect x="36" y="18" width="16" height="10" rx="3" fill="#e2c48a" stroke="#6b4423" stroke-width="1.3" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇北面的问位。可以自己问这糕，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ pastryReadyNow ? '可以问。' : '糕还没问完，再等 ' + Math.ceil(pastryLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: pastryMode === 'alone' }" @click="pastryMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: pastryMode === 'with' }" @click="pastryMode = 'with'">请好友</button>
+          </div>
+          <template v-if="pastryMode === 'alone'">
+            <div v-for="line in pastryAloneLines" :key="line.id" class="item" :class="{ on: pastryPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="pastryPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="pastryName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in pastryWithLines" :key="line.id" class="item" :class="{ on: pastryWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="pastryWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkPastry('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!pastryReadyNow || !onTownLane || (pastryMode === 'with' && !pastryName.trim())" @click="askPastry">问糕</button>
           </div>
         </template>
       </template>

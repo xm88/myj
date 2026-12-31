@@ -263,6 +263,10 @@ const selfSteam = computed(() => String(game.snap?.self?.steam || ''))
 const selfCake = computed(() => String(game.snap?.self?.cake || ''))
 const selfTray = computed(() => String(game.snap?.self?.tray || ''))
 const selfPastry = computed(() => String(game.snap?.self?.pastry || ''))
+const selfPaint = computed(() => String(game.snap?.self?.paint || ''))
+const selfCandy = computed(() => String(game.snap?.self?.candy || ''))
+const selfPlank = computed(() => String(game.snap?.self?.plank || ''))
+const selfSugar = computed(() => String(game.snap?.self?.sugar || ''))
 const townBirds = computed(() => {
   if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number }[]
   const rows = (game.snap?.birds ?? []) as { name?: string; x: number; y: number }[]
@@ -292,8 +296,8 @@ function stepPorch() {
   game.go(pin.x, pin.y)
 }
 function townMarks(key: string) {
-  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string; glazeName: string; pairName: string; drillName: string; faceName: string; chartName: string; mugName: string; bloomName: string; canopyName: string; cakeName: string }[]
-  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string; glazeName?: string; pairName?: string; faceName?: string; chartName?: string; mugName?: string; bloomName?: string; canopyName?: string; cakeName?: string }[]
+  if (mapId.value !== 'town_starfall') return [] as { key: string; name: string; wx: number; wy: number; color: string; text: string; clothName: string; scentName: string; offerName: string; twigName: string; sheetName: string; bowlName: string; mashName: string; sieveName: string; motifName: string; glazeName: string; pairName: string; drillName: string; faceName: string; chartName: string; mugName: string; bloomName: string; canopyName: string; cakeName: string; candyName: string }[]
+  const rows = (game.snap?.[key] ?? []) as { name?: string; x: number; y: number; color?: string; text?: string; clothName?: string; scentName?: string; offerName?: string; twigName?: string; sheetName?: string; bowlName?: string; mashName?: string; sieveName?: string; motifName?: string; glazeName?: string; pairName?: string; faceName?: string; chartName?: string; mugName?: string; bloomName?: string; canopyName?: string; cakeName?: string; candyName?: string }[]
   return rows.map((row, index) => {
     const world = worldOf(mapId.value, Number(row.x) || 0, Number(row.y) || 0)
     return {
@@ -321,6 +325,7 @@ function townMarks(key: string) {
       bloomName: String(row.bloomName || ''),
       canopyName: String(row.canopyName || ''),
       cakeName: String(row.cakeName || ''),
+      candyName: String(row.candyName || ''),
     }
   })
 }
@@ -1096,6 +1101,49 @@ function stepPastry(pin: { kind: string; near: boolean; x: number; y: number }) 
   }
   void game.act('/api/pastry', { id: 'still' })
 }
+const sugarPaints = computed(() => townMarks('paints'))
+const sugarCandies = computed(() => townMarks('candies'))
+const sugarPins = computed(() => {
+  if (mapId.value !== 'town_starfall') return [] as { kind: string; label: string; title: string; x: number; y: number; wx: number; wy: number; near: boolean }[]
+  const sugar = game.profile?.sugar
+  if (!sugar) return []
+  const specs = [
+    { kind: 'paint', label: '画', title: '糖画摊糖锅', spot: sugar.paint?.spot },
+    { kind: 'candy', label: '糖', title: '糖画摊糖案', spot: sugar.candy?.spot },
+    { kind: 'plank', label: '板', title: '糖画摊糖板', spot: sugar.plank?.spot },
+    { kind: 'ask', label: '问', title: '糖画摊问位', spot: sugar.ask?.spot },
+  ]
+  return specs.flatMap((spec) => {
+    const spot = spec.spot as { x?: number; y?: number; near?: number } | undefined
+    if (!spot) return []
+    const x = Number(spot.x) || 0
+    const y = Number(spot.y) || 0
+    const world = worldOf(mapId.value, x, y)
+    const dx = Number(self.value.x) - x
+    const dy = Number(self.value.y) - y
+    return [{ kind: spec.kind, label: spec.label, title: spec.title, x, y, wx: world.x, wy: world.y, near: Math.hypot(dx, dy) <= Number(spot.near || 32) }]
+  })
+})
+const sugarDeck = computed(() => sugarPins.value.find((pin) => pin.kind === 'plank') || null)
+function stepSugar(pin: { kind: string; near: boolean; x: number; y: number }) {
+  if (!pin.near) {
+    game.go(pin.x, pin.y)
+    return
+  }
+  if (pin.kind === 'paint') {
+    void game.act('/api/paint')
+    return
+  }
+  if (pin.kind === 'candy') {
+    void game.act('/api/candy', { id: 'dragon' })
+    return
+  }
+  if (pin.kind === 'plank') {
+    void game.act('/api/plank')
+    return
+  }
+  void game.act('/api/sugar', { id: 'still' })
+}
 function bedPin(mark: { wx: number; wy: number }, index: number) {
   return {
     ...pinWorld(mark.wx, mark.wy),
@@ -1823,6 +1871,21 @@ const floats = computed(() => {
     <button v-for="pin in pastryPins" :key="pin.kind" type="button" class="yard-mark pastry-mark" :class="'pastry-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepPastry(pin)">
       <i v-if="pin.kind === 'tray'" class="pastry-dust" aria-hidden="true" /><i v-if="pin.kind === 'tray'" class="pastry-dust" aria-hidden="true" />{{ pin.label }}
     </button>
+    <div v-if="sugarDeck" class="sugar-deck" :style="pinWorld(sugarDeck.wx, sugarDeck.wy)" title="糖画摊">
+      <svg viewBox="0 0 64 48" aria-hidden="true">
+        <ellipse cx="32" cy="34" rx="16" ry="6" fill="#c4a484" stroke="#6b4423" stroke-width="1.4" />
+        <path d="M18 32 Q32 14 46 32" fill="none" stroke="#e2b15a" stroke-width="2" />
+      </svg>
+    </div>
+    <div v-for="(paint, index) in sugarPaints" :key="paint.key" class="sugar-paint" :style="bedPin(paint, index)" :title="(paint.name || '旅人') + '画过'">
+      <b /><i class="sugar-thread" /><i class="sugar-thread" />
+    </div>
+    <div v-for="(candy, index) in sugarCandies" :key="candy.key" class="sugar-candy" :style="bedPin(candy, index)" :title="(candy.name || '旅人') + '的' + (candy.candyName || '糖')">
+      <b :style="{ background: candy.color || '#e2b15a' }" />
+    </div>
+    <button v-for="pin in sugarPins" :key="pin.kind" type="button" class="yard-mark sugar-mark" :class="'sugar-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepSugar(pin)">
+      <i v-if="pin.kind === 'plank'" class="sugar-dust" aria-hidden="true" /><i v-if="pin.kind === 'plank'" class="sugar-dust" aria-hidden="true" />{{ pin.label }}
+    </button>
     <button v-for="pin in nichePins" :key="pin.kind" type="button" class="yard-mark niche-mark" :class="'niche-' + pin.kind" :style="pinWorld(pin.wx, pin.wy)" :title="pin.title" @click.stop="stepNiche(pin)">
       <svg v-if="pin.kind === 'bell'" class="niche-bell" viewBox="0 0 24 28" aria-hidden="true">
         <path d="M12 2 V6" stroke="#6b4423" stroke-width="2" stroke-linecap="round" />
@@ -1990,11 +2053,17 @@ const floats = computed(() => {
         <span v-if="selfTray" class="emote-bubble">{{ selfTray }}</span>
         <span v-if="selfPastry" class="emote-bubble">{{ selfPastry }}</span>
       </span>
+      <span v-if="selfPaint || selfCandy || selfPlank || selfSugar" class="sugar-marks">
+        <span v-if="selfPaint" class="emote-bubble">{{ selfPaint }}</span>
+        <span v-if="selfCandy" class="emote-bubble">{{ selfCandy }}</span>
+        <span v-if="selfPlank" class="emote-bubble">{{ selfPlank }}</span>
+        <span v-if="selfSugar" class="emote-bubble">{{ selfSugar }}</span>
+      </span>
       <span v-if="selfQin === '琴'" class="qin-notes" aria-hidden="true"><i /><i /><i /></span>
       <span v-if="selfEave" class="eave-hem" aria-hidden="true"><i /></span>
       <span v-if="wornTitle" class="plate-title">{{ wornTitle }}</span>
       <span class="plate-line"><em class="badge">{{ game.profile?.level }}</em><span>你</span><small v-if="selfTrail" class="trail-pip">{{ selfTrail }}</small></span>
-      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇', 'flora-lean': selfFlora === '问', 'parasol-tilt': selfParasol === '问', 'pastry-lean': selfPastry === '问' }">
+      <span class="ride" :class="{ on: !!mountId, ['emote-' + selfEmote]: !!selfEmote, 'niche-bow': selfGreet === '安', 'bed-lean': selfPlot === '圃', 'hall-nod': selfSay === '句', 'stove-bow': selfKin === '火', 'crib-dip': selfOat === '秣', 'mill-lean': selfMill === '碾', 'loom-tilt': selfLoom === '绣', 'kiln-brace': selfKiln === '窑', 'ridge-lean': selfGilt === '金', 'school-bow': selfSeat === '师', 'kite-gaze': selfKite === '翔', 'star-look': selfStar === '星', 'wine-sip': selfWine === '酒', 'fan-wave': selfFan === '扇', 'flora-lean': selfFlora === '问', 'parasol-tilt': selfParasol === '问', 'pastry-lean': selfPastry === '问', 'sugar-lean': selfSugar === '问' }">
         <MountGlyph v-if="mountId" :id="mountId" />
         <ActorFigure :look="selfLook" :facing="facing" :step="walking" />
       </span>
@@ -2144,13 +2213,19 @@ const floats = computed(() => {
         <span v-if="spot.tray" class="emote-bubble">{{ spot.tray }}</span>
         <span v-if="spot.pastry" class="emote-bubble">{{ spot.pastry }}</span>
       </span>
+      <span v-if="spot.paint || spot.candy || spot.plank || spot.sugar" class="sugar-marks">
+        <span v-if="spot.paint" class="emote-bubble">{{ spot.paint }}</span>
+        <span v-if="spot.candy" class="emote-bubble">{{ spot.candy }}</span>
+        <span v-if="spot.plank" class="emote-bubble">{{ spot.plank }}</span>
+        <span v-if="spot.sugar" class="emote-bubble">{{ spot.sugar }}</span>
+      </span>
       <span v-if="spot.wood || spot.bowl || spot.soot || spot.kin" class="stove-marks">
         <span v-if="spot.wood" class="emote-bubble">{{ spot.wood }}</span>
         <span v-if="spot.bowl" class="emote-bubble">{{ spot.bowl }}</span>
         <span v-if="spot.soot" class="emote-bubble">{{ spot.soot }}</span>
         <span v-if="spot.kin" class="emote-bubble">{{ spot.kin }}</span>
       </span>
-      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇', 'flora-lean': spot.flora === '问', 'parasol-tilt': spot.parasol === '问', 'pastry-lean': spot.pastry === '问' }">
+      <span v-if="figured(spot.kind)" class="ride" :class="{ on: !!spot.mount, ['emote-' + spot.emote]: !!spot.emote, 'niche-bow': spot.greet === '安', 'bed-lean': spot.plot === '圃', 'hall-nod': spot.say === '句', 'stove-bow': spot.kin === '火', 'crib-dip': spot.oat === '秣', 'mill-lean': spot.mill === '碾', 'loom-tilt': spot.loom === '绣', 'kiln-brace': spot.kiln === '窑', 'ridge-lean': spot.gilt === '金', 'school-bow': spot.seat === '师', 'kite-gaze': spot.kite === '翔', 'star-look': spot.star === '星', 'wine-sip': spot.wine === '酒', 'fan-wave': spot.fan === '扇', 'flora-lean': spot.flora === '问', 'parasol-tilt': spot.parasol === '问', 'pastry-lean': spot.pastry === '问', 'sugar-lean': spot.sugar === '问' }">
         <MountGlyph v-if="spot.mount" :id="spot.mount" />
         <ActorFigure :look="actorLook(spot)" :facing="actorFace(spot)" :step="actorStep(spot)" :pip="spot.role === 'elite' || spot.role === 'boss' || spot.role === 'world'" />
       </span>

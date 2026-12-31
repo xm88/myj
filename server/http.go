@@ -447,6 +447,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.wipeTray(id)
 		case "/api/pastry":
 			a.askPastry(id, s("id"), s("name"))
+		case "/api/paint":
+			a.paintSugar(id)
+		case "/api/candy":
+			a.setCandy(id, s("id"))
+		case "/api/plank":
+			a.wipePlank(id)
+		case "/api/sugar":
+			a.askSugar(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

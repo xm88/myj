@@ -112,7 +112,8 @@ describe('登录、角色创建和助手', () => {
       return json({})
     }))
     render(<App />)
-    expect(await screen.findByText('角色：旧档旅人')).toBeTruthy()
+    expect(await screen.findByText('旧档旅人')).toBeTruthy()
+    expect(screen.getByText('地图还在加载')).toBeTruthy()
     FakeSocket.last()?.open()
     await user.click(screen.getByRole('button', { name: '助手' }))
     expect(await screen.findByRole('heading', { name: '旅团助手' })).toBeTruthy()
@@ -121,6 +122,7 @@ describe('登录、角色创建和助手', () => {
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: '旅团助手' })).toBeNull()
     })
+    expect(screen.getByText('旧档旅人')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '离开' }))
     expect(await screen.findByRole('heading', { name: '进入游戏' })).toBeTruthy()
     expect(localStorage.getItem('float_token')).toBeNull()

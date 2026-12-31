@@ -53,9 +53,17 @@ export interface Profile {
   y?: number
   bag?: unknown[]
   quests?: unknown[]
-  pets?: { length?: number; deployed?: boolean; active?: boolean }[]
+  available?: unknown[]
+  pets?: { length?: number; deployed?: boolean; active?: boolean; name?: string; templateId?: string; role?: string }[]
+  weaponType?: string
+  sash?: string
+  marks?: { id: string; mapId: string; x: number; y: number; name: string }[]
+  veils?: { id?: string; mapId?: string; name?: string; periods?: string[] }[]
+  dyes?: { id?: string; coat?: string; trim?: string; hair?: string }[]
+  sashes?: { id?: string; color?: string }[]
+  emotes?: { id: string; name: string }[]
   dispatches?: DispatchJob[]
-  weather?: { name?: string; desc?: string }
+  weather?: { id?: string; name?: string; desc?: string }
   period?: string
   periodName?: string
   weatherUntil?: number
@@ -114,11 +122,26 @@ export interface Snapshot {
     y: number
     worldX?: number
     worldY?: number
+    originX?: number
+    originY?: number
     targetId?: string | null
+    sash?: string
+    dye?: string
+    emote?: string
+    tea?: string
+    mount?: string
+    title?: string
+    trail?: string
+    [key: string]: unknown
   }
   events?: SnapshotEvent[]
   entities?: SnapshotEntity[]
-  chunks?: { id: string; originX: number; originY: number }[]
+  chunks?: { id: string; name?: string; kind?: string; width?: number; height?: number; originX: number; originY: number }[]
+  camera?: number
+  line?: string
+  follow?: { text?: string; lead?: boolean; same?: boolean; far?: boolean; x?: number; y?: number } | null
+  lamps?: { name?: string; x: number; y: number }[]
+  birds?: { name?: string; x: number; y: number }[]
   bout?: {
     phase?: string
     yours?: boolean
@@ -157,17 +180,37 @@ export interface SnapshotEntity {
   hp?: number
   maxHp?: number
   role?: string
+  afar?: boolean
+  level?: number
+  mount?: string
+  dye?: string
+  sash?: string
+  emote?: string
+  tea?: string
+  title?: string
+  trail?: string
+  stallId?: string
+  sign?: string
+  [key: string]: unknown
 }
 
 export interface GameConfig {
   maps?: {
     id: string
+    name?: string
+    kind?: string
+    desc?: string
     width?: number
     height?: number
     spawn?: { x: number; y: number }
     portals?: { x: number; y: number; to: string; label?: string }[]
+    nodes?: { id: string; name: string; x: number; y: number }[]
   }[]
-  npcs?: unknown[]
-  monsters?: unknown[]
+  npcs?: { id: string; name: string; title?: string; mapId: string; x: number; y: number; panels?: string[] }[]
+  monsters?: { id: string; level?: number; tint?: string }[]
+  dyes?: { id?: string; coat?: string; trim?: string; hair?: string }[]
+  sashes?: { id?: string; color?: string }[]
+  emotes?: { id: string; name: string }[]
+  veils?: { id?: string; mapId?: string; name?: string; periods?: string[] }[]
   [key: string]: unknown
 }

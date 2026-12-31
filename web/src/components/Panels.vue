@@ -130,6 +130,7 @@ const titles: Record<string, string> = {
   parasol: '伞铺',
   pastry: '糕饼铺',
   sugar: '糖画摊',
+  knot: '彩结摊',
   merit: '功绩',
   trail: '引路',
   dungeon: '遗迹门槛',
@@ -207,6 +208,7 @@ const kicker = computed(() => {
     parasol: '星落镇北屋北边西头撑一把伞、换一把、拂一下伞，或问一声伞',
     pastry: '星落镇北面蒸一块糕、换一块、拂一下屉，或问一声糕',
     sugar: '星落镇东北屋北边东头画一块糖、换一块、拂一下板，或问一声糖',
+    knot: '星落镇西南屋西侧编一枚结、换一枚、拂一下结，或问一声结',
     merit: '做成一件就亮。细事按件记着，不加属性，也不进名字',
     trail: '一天互传一句。路谊不加金币、经验和属性',
     dungeon: '先看门槛，再决定进不进。线路和等级门没改',
@@ -493,6 +495,12 @@ const sugarPick = ref('still')
 const sugarWithPick = ref('share')
 const sugarName = ref('')
 const sugarMode = ref<'alone' | 'with'>('alone')
+const knotTab = ref<'braid' | 'cord' | 'fray' | 'ask'>('braid')
+const cordPick = ref('panchang')
+const knotPick = ref('still')
+const knotWithPick = ref('share')
+const knotName = ref('')
+const knotMode = ref<'alone' | 'with'>('alone')
 const lookName = ref('')
 const lookPick = ref('')
 const savedLooks = computed(() => (game.profile?.looks ?? []) as { id: string; name: string; dye?: string; mount?: string; sash?: string; label?: string }[])
@@ -1215,6 +1223,41 @@ function askSugar() {
     return
   }
   void game.act('/api/sugar', { id: sugarPick.value })
+}
+
+const knotCordRows = computed(() => (game.profile?.knot?.cord?.cords ?? []) as { id: string; name: string; color?: string; text: string }[])
+const knotAloneLines = computed(() => (game.profile?.knot?.ask?.alone ?? []) as { id: string; text: string }[])
+const knotWithLines = computed(() => (game.profile?.knot?.ask?.with ?? []) as { id: string; text: string }[])
+const braidToday = computed(() => Boolean(game.profile?.knot?.braid?.today))
+const cordToday = computed(() => Boolean(game.profile?.knot?.cord?.today))
+const braidFull = computed(() => Number(game.profile?.knot?.braid?.count || 0) >= Number(game.profile?.knot?.braid?.cap || 6))
+const cordFull = computed(() => Number(game.profile?.knot?.cord?.count || 0) >= Number(game.profile?.knot?.cord?.cap || 6))
+const frayLeft = computed(() => Math.max(0, Number(game.profile?.knot?.fray?.until || 0) - clock.value))
+const frayReadyNow = computed(() => frayLeft.value <= 0)
+const knotLeft = computed(() => Math.max(0, Number(game.profile?.knot?.ask?.until || 0) - clock.value))
+const knotReadyNow = computed(() => knotLeft.value <= 0)
+const braidRows = computed(() => (game.profile?.knot?.braid?.rows ?? []) as { name?: string }[])
+const shownCords = computed(() => (game.profile?.knot?.cord?.rows ?? []) as { name?: string; cordName?: string }[])
+
+function walkKnot(kind: 'braid' | 'cord' | 'fray' | 'ask') {
+  const spot = game.profile?.knot?.[kind]?.spot
+  if (!spot) return
+  game.go(Number(spot.x), Number(spot.y))
+}
+
+function setKnotCord() {
+  if (cordToday.value || cordFull.value) return
+  void game.act('/api/cord', { id: cordPick.value })
+}
+
+function askKnot() {
+  if (!knotReadyNow.value) return
+  if (knotMode.value === 'with') {
+    if (!knotName.value.trim()) return
+    void game.act('/api/knot', { id: knotWithPick.value, name: knotName.value.trim() })
+    return
+  }
+  void game.act('/api/knot', { id: knotPick.value })
 }
 
 function askStove() {
@@ -4281,6 +4324,120 @@ function shownLanes<T extends { kind?: string }>(list: T[] | undefined) {
           <div class="row">
             <button type="button" class="btn light" :disabled="!onTownLane" @click="walkSugar('ask')">走到问位</button>
             <button type="button" class="btn lantern" :disabled="!sugarReadyNow || !onTownLane || (sugarMode === 'with' && !sugarName.trim())" @click="askSugar">问糖</button>
+          </div>
+        </template>
+      </template>
+
+      <template v-else-if="game.panel === 'knot'">
+        <div class="seg thin">
+          <button type="button" :class="{ on: knotTab === 'braid' }" @click="knotTab = 'braid'">编结</button>
+          <button type="button" :class="{ on: knotTab === 'cord' }" @click="knotTab = 'cord'">换结</button>
+          <button type="button" :class="{ on: knotTab === 'fray' }" @click="knotTab = 'fray'">拂结</button>
+          <button type="button" :class="{ on: knotTab === 'ask' }" @click="knotTab = 'ask'">问结</button>
+        </div>
+        <template v-if="knotTab === 'braid'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M28 18 Q44 34 28 50" fill="none" stroke="#d4786a" stroke-width="2.2" />
+              <path d="M60 18 Q44 34 60 50" fill="none" stroke="#e2b15a" stroke-width="2.2" />
+              <circle cx="44" cy="34" r="6" fill="#7eb0c9" stroke="#6b4423" stroke-width="1.3" />
+            </svg>
+            <div>
+              <h3>编一枚</h3>
+              <p class="lede">一天一次，人要站在星落镇西南屋西侧的结架上。结不进背包，也不涨采集熟练。窑棚仍在西南屋南侧，扫阶仍在西南屋东边。</p>
+              <p class="lede">架上现在 {{ game.profile?.knot?.braid?.count || 0 }}/{{ game.profile?.knot?.braid?.cap || 6 }} 处。{{ braidToday ? '今天已经编过了。' : braidFull ? '架上已经满了，等下一天。' : '今天还可以编一枚。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKnot('braid')">走到结架</button>
+            <button type="button" class="btn lantern" :disabled="braidToday || braidFull || !onTownLane" @click="game.act('/api/braid')">编结</button>
+          </div>
+          <p v-if="!braidRows.length" class="empty">结架上这会儿还是空的。</p>
+          <div v-for="(row, index) in braidRows" :key="index" class="item">
+            <span>{{ row.name || '旅人' }}<small> · 编过</small></span>
+          </div>
+        </template>
+        <template v-else-if="knotTab === 'cord'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="24" cy="32" r="8" fill="#d4786a" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="44" cy="28" r="8" fill="#e2b15a" stroke="#6b4423" stroke-width="1.3" />
+              <circle cx="64" cy="34" r="8" fill="#7eb0c9" stroke="#6b4423" stroke-width="1.3" />
+              <path d="M14 48 H74" stroke="#6b4423" stroke-width="1.6" />
+            </svg>
+            <div>
+              <h3>换一枚</h3>
+              <p class="lede">只在星落镇西南屋西侧的结案。三枚都是现成的，不能自己写。不进背包，也不进衣橱。画糖仍在东北屋北边东头。</p>
+              <p class="lede">案上现在 {{ game.profile?.knot?.cord?.count || 0 }}/{{ game.profile?.knot?.cord?.cap || 6 }} 枚。{{ cordToday ? '今天已经换过了。' : cordFull ? '案上已经满了，等下一天。' : '今天还可以换一枚。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div v-for="cord in knotCordRows" :key="cord.id" class="item" :class="{ on: cordPick === cord.id }">
+            <span><i class="swatch" :style="{ background: cord.color || '#d4786a' }" />{{ cord.name }}<small> · {{ cord.text }}</small></span>
+            <button type="button" class="btn light" @click="cordPick = cord.id">选这枚</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKnot('cord')">走到结案</button>
+            <button type="button" class="btn lantern" :disabled="cordToday || cordFull || !onTownLane" @click="setKnotCord">换上</button>
+          </div>
+          <p v-if="!shownCords.length" class="empty">结案上这会儿还是空的。</p>
+          <div v-for="(cord, index) in shownCords" :key="index" class="item">
+            <span>{{ cord.name || '旅人' }}<small> · {{ cord.cordName || '结' }}</small></span>
+          </div>
+        </template>
+        <template v-else-if="knotTab === 'fray'">
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <path d="M16 44 H72" stroke="#6b4423" stroke-width="3" stroke-linecap="round" />
+              <path d="M32 20 Q44 36 32 48" fill="none" stroke="#d4786a" stroke-width="2" />
+              <path d="M56 20 Q44 36 56 48" fill="none" stroke="#e2b15a" stroke-width="2" />
+            </svg>
+            <div>
+              <h3>拂一下</h3>
+              <p class="lede">只在星落镇西南屋西侧的结台。不扫阶，不拂轮，也不拂板。拂完歇 20 秒，人还能走。</p>
+              <p class="lede">{{ frayReadyNow ? '结歇好了。' : '结还没拂完，再等 ' + Math.ceil(frayLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKnot('fray')">走到结台</button>
+            <button type="button" class="btn lantern" :disabled="!frayReadyNow || !onTownLane" @click="game.act('/api/fray')">拂结</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="cast-board">
+            <svg class="rod sprig" viewBox="0 0 88 64" aria-hidden="true">
+              <circle cx="28" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <circle cx="60" cy="40" r="8" fill="#e7c9a8" stroke="#6b4423" stroke-width="1.4" />
+              <path d="M36 18 Q44 28 36 38" fill="none" stroke="#d4786a" stroke-width="1.8" />
+              <path d="M52 18 Q44 28 52 38" fill="none" stroke="#e2b15a" stroke-width="1.8" />
+            </svg>
+            <div>
+              <h3>问一声</h3>
+              <p class="lede">只在星落镇西南屋西侧的问位。可以自己问这结，也可以请已经在镇上的好友。话从下面选，不能自己写。</p>
+              <p class="lede">不加金币，不进茶席，也不进师席。{{ knotReadyNow ? '可以问。' : '结还没问完，再等 ' + Math.ceil(knotLeft / 1000) + ' 秒。' }}{{ onTownLane ? '' : ' 先回星落镇。' }}</p>
+            </div>
+          </div>
+          <div class="seg thin">
+            <button type="button" :class="{ on: knotMode === 'alone' }" @click="knotMode = 'alone'">自己问</button>
+            <button type="button" :class="{ on: knotMode === 'with' }" @click="knotMode = 'with'">请好友</button>
+          </div>
+          <template v-if="knotMode === 'alone'">
+            <div v-for="line in knotAloneLines" :key="line.id" class="item" :class="{ on: knotPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="knotPick = line.id">选这句</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="row">
+              <input v-model="knotName" placeholder="好友名字" />
+            </div>
+            <div v-for="line in knotWithLines" :key="line.id" class="item" :class="{ on: knotWithPick === line.id }">
+              <span>{{ line.text }}</span>
+              <button type="button" class="btn light" @click="knotWithPick = line.id">选这句</button>
+            </div>
+          </template>
+          <div class="row">
+            <button type="button" class="btn light" :disabled="!onTownLane" @click="walkKnot('ask')">走到问位</button>
+            <button type="button" class="btn lantern" :disabled="!knotReadyNow || !onTownLane || (knotMode === 'with' && !knotName.trim())" @click="askKnot">问结</button>
           </div>
         </template>
       </template>

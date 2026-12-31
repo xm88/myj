@@ -455,6 +455,14 @@ func (a *App) route(r *http.Request, b M) any {
 			a.wipePlank(id)
 		case "/api/sugar":
 			a.askSugar(id, s("id"), s("name"))
+		case "/api/braid":
+			a.braidKnot(id)
+		case "/api/cord":
+			a.setCord(id, s("id"))
+		case "/api/fray":
+			a.wipeFray(id)
+		case "/api/knot":
+			a.askKnot(id, s("id"), s("name"))
 		case "/api/stall/list":
 			a.listStall(id, s("itemId"), n("count", 1), n("price", 0))
 		case "/api/stall/unlist":

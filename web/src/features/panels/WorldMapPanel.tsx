@@ -26,7 +26,7 @@ const links = [
 ]
 
 export function WorldMapPanel() {
-  const { profile, config, snap } = usePanel()
+  const { profile, config, snap } = usePanel({ config: true, snap: true })
   const [flagName, setFlagName] = useState('')
   const [slipName, setSlipName] = useState('')
   const [slipMap, setSlipMap] = useState('')

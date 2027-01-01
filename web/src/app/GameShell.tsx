@@ -12,7 +12,7 @@ import { ChatDock } from '../features/hud/ChatDock'
 import { DayStrip } from '../features/hud/DayStrip'
 import { FunctionBar } from '../features/hud/FunctionBar'
 import { PrimerCard } from '../features/hud/PrimerCard'
-import { PanelRegistry } from '../features/panels/PanelRegistry'
+import { PanelRegistry, preloadPanels } from '../features/panels/PanelRegistry'
 import { FUNC_PANELS } from '../features/panels/panelMeta'
 import { closePanel, openPanel, togglePanel } from '../features/panels/panelApi'
 import { gameClient } from '../core/GameClient'
@@ -118,6 +118,10 @@ export function GameShell() {
   useEffect(() => {
     syncAmbience(Boolean(ambience), String(profile?.weather?.id || 'clear'), String(profile?.period || 'day'))
   }, [ambience, profile?.weather?.id, profile?.period])
+
+  useEffect(() => {
+    preloadPanels()
+  }, [])
 
   useEffect(() => {
     function onKey(ev: KeyboardEvent) {

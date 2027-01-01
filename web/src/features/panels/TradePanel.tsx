@@ -8,7 +8,7 @@ import { usePanel } from './usePanel'
 import { act } from './panelApi'
 
 export function TradePanel() {
-  const { profile, trade, callName } = usePanel()
+  const { profile, trade, callName } = usePanel({ trade: true, callName: true })
   const [gold, setGold] = useState(0)
   const [picked, setPicked] = useState('')
   const [count, setCount] = useState(1)

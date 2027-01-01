@@ -40,7 +40,7 @@ const shelfRows = [
 const elements: Record<string, string> = { physical: '物理', fire: '火', water: '水', thunder: '雷', wind: '风', earth: '土' }
 
 export function PanelDetails() {
-  const { profile, config, market, panel } = usePanel()
+  const { profile, config, market, panel } = usePanel({ config: true, market: true, panel: true })
   const pickedId = useStore(pickStore, (s) => s.pickedId)
   const bankShelf = useStore(pickStore, (s) => s.bankShelf)
   const craftTab = useStore(pickStore, (s) => s.craftTab)

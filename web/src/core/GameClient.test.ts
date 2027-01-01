@@ -175,6 +175,15 @@ describe('GameClient 会话', () => {
     }))
     expect(profileStore.getState().profile?.gold).toBe(5)
     expect(profileStore.getState().profile?.bag).toEqual([{ id: 'old' }])
+    const kept = profileStore.getState().profile
+    const log = uiStore.getState().log
+    client.onMessage(JSON.stringify({
+      type: 'snapshot',
+      mapId: 'town_starfall',
+      self: { hp: 8, maxHp: 8, mp: 2, maxMp: 2, level: 1, exp: 0, expMax: 10, gold: 5, x: 9, y: 11 },
+    }))
+    expect(profileStore.getState().profile).toBe(kept)
+    expect(uiStore.getState().log).toBe(log)
     client.onMessage(JSON.stringify({ type: 'dirty' }))
     await vi.waitFor(() => {
       expect(profileStore.getState().profile?.bag).toEqual([{ id: 'potion' }])

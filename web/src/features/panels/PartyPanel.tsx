@@ -44,7 +44,7 @@ function whole(value: unknown) {
 
 export function PartyPanel() {
 
-  const { profile, config, party } = usePanel()
+  const { profile, config, party } = usePanel({ config: true, party: true })
   const [partyName, setPartyName] = useState('')
   if (!profile) return null
 

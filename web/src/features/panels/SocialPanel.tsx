@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function SocialPanel() {
 
-  const { profile, friends, mail } = usePanel()
+  const { profile, friends, mail } = usePanel({ friends: true, mail: true })
   const socialTab = useStore(pickStore, (s) => s.socialTab)
   const setSocialTab = (socialTab: any) => pickStore.setState({ socialTab })
   const [friendName, setFriendName] = useState('')

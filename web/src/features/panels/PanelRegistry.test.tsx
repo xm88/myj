@@ -83,7 +83,7 @@ describe('功能面板', () => {
     })
     uiStore.setState({ panel: 'parasol' })
     expect(await screen.findByRole('heading', { name: '伞铺' })).toBeTruthy()
-    expect(screen.getByText(/一天一次，人要站在星落镇北屋北边西头的伞架上/)).toBeTruthy()
+    expect(await screen.findByText(/一天一次，人要站在星落镇北屋北边西头的伞架上/)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: '撑伞' }).length).toBeGreaterThan(0)
   })
 })

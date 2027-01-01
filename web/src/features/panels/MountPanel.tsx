@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function MountPanel() {
 
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const [mountPick, setMountPick] = useState('')
   const dyeRows = (config?.dyes ?? profile?.dyes ?? []) as any[]
   const sashRows = (config?.sashes ?? profile?.sashes ?? []) as any[]

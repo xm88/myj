@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function ShopPanel() {
 
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const shopLane = useStore(pickStore, (s) => s.shopLane)
   const shopFilter = useStore(pickStore, (s) => s.shopFilter)
   const setShopLane = (shopLane: any) => pickStore.setState({ shopLane })

@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function QuestPanel() {
 
-  const { profile, config, snap, pinnedQuest } = usePanel()
+  const { profile, config, snap, pinnedQuest } = usePanel({ config: true, snap: 'map', pinnedQuest: true })
   const questFilter = useStore(pickStore, (s) => s.questFilter)
   const setQuestFilter = (questFilter: any) => pickStore.setState({ questFilter })
   function questLanes(list: any[] | undefined) {

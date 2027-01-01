@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function InfoPanel() {
 
-  const { profile, config, snap, log, news } = usePanel()
+  const { profile, config, log, news } = usePanel({ config: true, log: true, news: true })
   const infoTab = useStore(pickStore, (s) => s.infoTab)
   const skillSlot = useStore(pickStore, (s) => s.skillSlot)
   const setSkillSlot = (skillSlot: number) => pickStore.setState({ skillSlot })

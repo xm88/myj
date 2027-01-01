@@ -1,118 +1,21 @@
 /** 地图动作标记的浏览器回归：DOM 边界断言，不只靠截图。 */
-import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import puppeteer from 'puppeteer-core'
+import { join } from 'node:path'
+import {
+  clickIn,
+  clickIncludes,
+  clickLantern,
+  closePanel,
+  enterGuest,
+  isDirectRun,
+  startHarness,
+  wait,
+  walkNear,
+} from './browser-harness.mjs'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
-const artifacts = '/opt/cursor/artifacts'
-mkdirSync(artifacts, { recursive: true })
-
-const chrome = process.env.CHROME_PATH || '/usr/local/bin/google-chrome'
-const children = []
-
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-async function waitFor(url, timeout = 50000) {
-  const start = Date.now()
-  while (Date.now() - start < timeout) {
-    try {
-      const res = await fetch(url)
-      if (res.ok || res.status === 404) return
-    } catch {}
-    await wait(250)
+function assertInside(box, scene, label) {
+  if (box.left < scene.left - 1.5 || box.top < scene.top - 1.5 || box.right > scene.right + 1.5 || box.bottom > scene.bottom + 1.5) {
+    throw new Error(`${label} 超出场景 ${JSON.stringify({ box, scene })}`)
   }
-  throw new Error('timeout waiting for ' + url)
-}
-
-function start(cmd, args, cwd) {
-  const child = spawn(cmd, args, { cwd, stdio: 'pipe', env: process.env })
-  children.push(child)
-  return child
-}
-
-async function ensureServers() {
-  let webUp = false
-  let apiUp = false
-  try { webUp = (await fetch('http://127.0.0.1:5180')).ok } catch {}
-  try { apiUp = (await fetch('http://127.0.0.1:8787/api/health')).ok } catch {}
-  if (!apiUp) start('npm', ['run', 'dev', '-w', 'server'], root)
-  if (!webUp) start('npm', ['run', 'dev', '-w', 'web'], root)
-  await waitFor('http://127.0.0.1:8787/api/health')
-  await waitFor('http://127.0.0.1:5180')
-}
-
-function stopServers() {
-  for (const child of children) {
-    try { child.kill('SIGTERM') } catch {}
-  }
-}
-
-async function clickIn(page, selector, text) {
-  const clicked = await page.evaluate((sel, want) => {
-    const root = document.querySelector(sel) || document
-    const node = [...root.querySelectorAll('button')].find((item) => (item.textContent || '').trim() === want)
-    if (!node) return false
-    node.click()
-    return true
-  }, selector, text)
-  if (!clicked) throw new Error(`在 ${selector} 里找不到按钮 ${text}`)
-}
-
-async function clickLantern(page, panelSel, text) {
-  const clicked = await page.evaluate((sel, want) => {
-    const root = document.querySelector(sel)
-    if (!root) return false
-    const node = [...root.querySelectorAll('button.btn.lantern')].find((item) => (item.textContent || '').trim() === want)
-    if (!node) return false
-    node.click()
-    return true
-  }, panelSel, text)
-  if (!clicked) throw new Error(`在 ${panelSel} 里找不到确认按钮 ${text}`)
-}
-
-async function clickIncludes(page, selector, text) {
-  const clicked = await page.evaluate((sel, want) => {
-    const root = document.querySelector(sel) || document
-    const node = [...root.querySelectorAll('button')].find((item) => (item.textContent || '').includes(want))
-    if (!node) return false
-    node.click()
-    return true
-  }, selector, text)
-  if (!clicked) throw new Error(`在 ${selector} 里找不到含 ${text} 的按钮`)
-}
-
-async function enterGuest(page) {
-  await page.goto('http://127.0.0.1:5180', { waitUntil: 'networkidle0' })
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((node) => (node.textContent || '').includes('游客进入') || document.querySelector('.scene')), { timeout: 20000 })
-  if (!(await page.$('.scene'))) {
-    await clickIn(page, 'body', '游客进入')
-  }
-  await page.waitForSelector('.scene', { timeout: 20000 })
-  const skip = await page.$('.primer button')
-  if (skip) await skip.click()
-  await wait(400)
-}
-
-async function coords(page) {
-  return page.$eval('.coords', (el) => {
-    const text = el.childNodes[0]?.textContent || el.textContent || ''
-    const match = text.match(/(-?\d+)\s*,\s*(-?\d+)/)
-    return match ? { x: Number(match[1]), y: Number(match[2]) } : { x: 0, y: 0 }
-  })
-}
-
-async function walkNear(page, x, y, near = 10) {
-  const start = Date.now()
-  while (Date.now() - start < 30000) {
-    const now = await coords(page)
-    if (Math.hypot(now.x - x, now.y - y) <= near) return
-    await wait(200)
-  }
-  throw new Error(`没有走到 ${x},${y}，现在 ${JSON.stringify(await coords(page))}`)
 }
 
 async function markBoxes(page, actor = 'self') {
@@ -138,12 +41,6 @@ async function markBoxes(page, actor = 'self') {
       texts: [...marks.querySelectorAll('[data-mark-id]')].map((node) => ({ id: node.getAttribute('data-mark-id'), text: node.textContent })),
     }
   }, actor)
-}
-
-function assertInside(box, scene, label) {
-  if (box.left < scene.left - 1.5 || box.top < scene.top - 1.5 || box.right > scene.right + 1.5 || box.bottom > scene.bottom + 1.5) {
-    throw new Error(`${label} 超出场景 ${JSON.stringify({ box, scene })}`)
-  }
 }
 
 async function assertMarks(page, expectPlacement) {
@@ -175,22 +72,12 @@ async function openParasol(page) {
   await page.waitForSelector('.panel.win-parasol', { timeout: 5000 })
 }
 
-async function closePanel(page) {
-  if (await page.$('.panel')) await clickIn(page, '.panel', '关闭')
-  await wait(200)
-}
-
-async function run() {
-  await ensureServers()
-  const browser = await puppeteer.launch({
-    executablePath: chrome,
-    headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--window-size=1280,900'],
-    defaultViewport: { width: 1280, height: 900 },
-  })
+export async function runActionMarks(session) {
+  const artifacts = session.artifacts
+  const browser = await session.launch()
   const page = await browser.newPage()
   try {
-    await enterGuest(page)
+    await enterGuest(page, session.webUrl)
     await openParasol(page)
     await clickIn(page, '.panel', '走到伞架')
     await walkNear(page, 128, 24)
@@ -268,7 +155,7 @@ async function run() {
     const otherContext = await browser.createBrowserContext()
     const other = await otherContext.newPage()
     await other.setViewport({ width: 1280, height: 900 })
-    await enterGuest(other)
+    await enterGuest(other, session.webUrl)
     await openParasol(other)
     await clickIn(other, '.panel', '拂伞')
     await clickIn(other, '.panel', '走到伞台')
@@ -286,14 +173,18 @@ async function run() {
     await page.screenshot({ path: join(artifacts, 'action-marks-edge.png') })
   } finally {
     await browser.close()
-    stopServers()
   }
 }
 
-run().then(() => {
-  console.log('action mark browser regression passed')
-}).catch((err) => {
-  console.error(err)
-  stopServers()
-  process.exit(1)
-})
+if (isDirectRun(import.meta.url)) {
+  const session = await startHarness()
+  try {
+    await runActionMarks(session)
+    console.log('action mark browser regression passed')
+  } catch (err) {
+    console.error(err)
+    process.exitCode = 1
+  } finally {
+    await session.close()
+  }
+}

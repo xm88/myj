@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --port 5180 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node scripts/action-marks.browser.mjs"
+    "test": "vitest run && node scripts/browser-regressions.mjs",
+    "test:browser": "node scripts/browser-regressions.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

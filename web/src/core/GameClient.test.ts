@@ -280,6 +280,37 @@ describe('GameClient 会话', () => {
     expect(socket.sent.filter((item) => item === JSON.stringify({ type: 'bout', action: 'attack' }))).toHaveLength(2)
   })
 
+  it('连续两场相同首回合各自自动攻击一次', () => {
+    client.saveToken('tok')
+    client.connect()
+    const socket = FakeSocket.last()!
+    socket.open()
+    uiStore.setState({ autoFight: true })
+    worldStore.setState({ view: 'battle' })
+    const first = {
+      type: 'snapshot',
+      mapId: 'forest_cuiye',
+      self: { id: 'p1', hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 1, exp: 0, expMax: 10, gold: 0, x: 10, y: 10 },
+      bout: { id: 'bout-a', phase: 'choose', yours: true, round: 1, await: 'p1' },
+    }
+    client.onMessage(JSON.stringify(first))
+    client.onMessage(JSON.stringify(first))
+    expect(socket.sent.filter((item) => item === JSON.stringify({ type: 'bout', action: 'attack' }))).toHaveLength(1)
+    client.onMessage(JSON.stringify({
+      ...first,
+      bout: { id: 'bout-a', phase: 'fled', round: 1 },
+    }))
+    expect(worldStore.getState().view).toBe('scene')
+    worldStore.setState({ view: 'battle' })
+    const second = {
+      ...first,
+      bout: { id: 'bout-b', phase: 'choose', yours: true, round: 1, await: 'p1' },
+    }
+    client.onMessage(JSON.stringify(second))
+    client.onMessage(JSON.stringify(second))
+    expect(socket.sent.filter((item) => item === JSON.stringify({ type: 'bout', action: 'attack' }))).toHaveLength(2)
+  })
+
   it('档案 404 进入创建角色，不连世界', async () => {
     vi.stubGlobal('fetch', vi.fn(async (path: string) => {
       if (path === '/api/profile') return json({ error: '还没有角色' }, 404)

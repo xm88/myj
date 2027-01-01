@@ -201,6 +201,7 @@ export interface BoutActor {
 }
 
 export interface BoutState {
+  id?: string
   phase?: string
   yours?: boolean
   yoursBeast?: boolean

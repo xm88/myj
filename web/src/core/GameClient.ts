@@ -479,7 +479,7 @@ export class GameClient {
     worldStore.setState({ snap: msg, view })
     uiStore.setState({ log: uiStore.getState().log.slice(0, 24) })
     if ((msg.bout?.yours || msg.bout?.yoursBeast) && ui.autoFight && view === 'battle') {
-      const key = `${msg.bout.round}:${msg.bout.await}:${msg.bout.yoursBeast ? 'beast' : 'you'}`
+      const key = `${msg.bout.id ?? ''}:${msg.bout.round}:${msg.bout.await}:${msg.bout.yoursBeast ? 'beast' : 'you'}`
       if (worldStore.getState().lastBoutKey !== key) {
         worldStore.setState({ lastBoutKey: key })
         this.send({ type: 'bout', action: 'attack' })

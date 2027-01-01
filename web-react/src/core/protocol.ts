@@ -51,10 +51,13 @@ export interface Profile {
   mapId?: string
   x?: number
   y?: number
-  bag?: unknown[]
+  bag?: BagItem[]
   quests?: unknown[]
   available?: unknown[]
-  pets?: { length?: number; deployed?: boolean; active?: boolean; name?: string; templateId?: string; role?: string }[]
+  pets?: PetRow[]
+  loadout?: string[]
+  companionOrder?: string
+  companionOrderName?: string
   weaponType?: string
   sash?: string
   marks?: { id: string; mapId: string; x: number; y: number; name: string }[]
@@ -125,6 +128,10 @@ export interface Snapshot {
     originX?: number
     originY?: number
     targetId?: string | null
+    interval?: number
+    swing?: number
+    beats?: number
+    guard?: number
     sash?: string
     dye?: string
     emote?: string
@@ -142,14 +149,66 @@ export interface Snapshot {
   follow?: { text?: string; lead?: boolean; same?: boolean; far?: boolean; x?: number; y?: number } | null
   lamps?: { name?: string; x: number; y: number }[]
   birds?: { name?: string; x: number; y: number }[]
-  bout?: {
-    phase?: string
-    yours?: boolean
-    yoursBeast?: boolean
-    round?: number
-    await?: unknown
-  }
+  bout?: BoutState
   [key: string]: unknown
+}
+
+export interface BagItem {
+  id?: string
+  kind?: string
+  templateId?: string
+  name?: string
+  count?: number
+}
+
+export interface PetRow {
+  id?: string
+  name?: string
+  templateId?: string
+  role?: string
+  active?: boolean
+  deployed?: boolean
+  panel?: { hp?: number }
+  length?: number
+}
+
+export interface BoutEffect {
+  id: string
+  name?: string
+  rounds?: number
+}
+
+export interface BoutSkill {
+  id: string
+  name?: string
+}
+
+export interface BoutActor {
+  id: string
+  name?: string
+  kind?: string
+  alive?: boolean
+  companion?: boolean
+  owner?: string
+  hp?: number
+  maxHp?: number
+  mark?: string
+  templateId?: string
+  role?: string
+  tint?: string
+  effects?: BoutEffect[]
+  skills?: BoutSkill[]
+}
+
+export interface BoutState {
+  phase?: string
+  yours?: boolean
+  yoursBeast?: boolean
+  round?: number
+  await?: string
+  awaitName?: string
+  order?: BoutActor[]
+  log?: string[]
 }
 
 export interface SnapshotEvent {
@@ -180,6 +239,8 @@ export interface SnapshotEntity {
   hp?: number
   maxHp?: number
   role?: string
+  tint?: string
+  mark?: string
   afar?: boolean
   level?: number
   mount?: string
@@ -207,7 +268,8 @@ export interface GameConfig {
     nodes?: { id: string; name: string; x: number; y: number }[]
   }[]
   npcs?: { id: string; name: string; title?: string; mapId: string; x: number; y: number; panels?: string[] }[]
-  monsters?: { id: string; level?: number; tint?: string }[]
+  monsters?: { id: string; level?: number; tint?: string; role?: string }[]
+  skills?: { id: string; name?: string; mp?: number; cooldown?: number; desc?: string }[]
   dyes?: { id?: string; coat?: string; trim?: string; hair?: string }[]
   sashes?: { id?: string; color?: string }[]
   emotes?: { id: string; name: string }[]

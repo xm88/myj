@@ -194,6 +194,92 @@ describe('GameClient 会话', () => {
     expect(sessionStore.getState().mode).toBe('play')
   })
 
+  it('开战写入战斗记录，逃跑和战败回到地图', () => {
+    client.saveToken('tok')
+    client.connect()
+    FakeSocket.last()?.open()
+    profileStore.setState({ profile: { id: 'p1', name: '旅人', mapId: 'forest_cuiye', bag: [] } })
+    worldStore.setState({
+      snap: {
+        mapId: 'forest_cuiye',
+        self: { id: 'p1', hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 1, exp: 0, expMax: 10, gold: 0, x: 10, y: 10 },
+        entities: [{ id: 'm1', kind: 'monster', alive: true, x: 12, y: 12, name: '森林猫', hp: 8, maxHp: 8 }],
+      },
+    })
+    client.fight('m1')
+    expect(worldStore.getState().view).toBe('battle')
+    expect(worldStore.getState().battleLog[0]).toBe('进入战斗。靠近后按速度排回合，轮到你再选攻击、技能、物品、防御或逃跑。')
+    expect(FakeSocket.last()?.sent).toContain(JSON.stringify({ type: 'target', id: 'm1' }))
+    client.onMessage(JSON.stringify({
+      type: 'snapshot',
+      mapId: 'forest_cuiye',
+      self: { id: 'p1', hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 1, exp: 0, expMax: 10, gold: 0, x: 10, y: 10, targetId: 'm1' },
+      bout: { phase: 'choose', yours: true, round: 1, await: 'p1' },
+    }))
+    expect(worldStore.getState().view).toBe('battle')
+    client.onMessage(JSON.stringify({
+      type: 'snapshot',
+      mapId: 'forest_cuiye',
+      self: { id: 'p1', hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 1, exp: 0, expMax: 10, gold: 0, x: 10, y: 10 },
+      bout: { phase: 'fled', round: 1 },
+    }))
+    expect(worldStore.getState().view).toBe('scene')
+  })
+
+  it('伤害事件写下战斗记录和飘字，结算消息保持原文', () => {
+    profileStore.setState({ profile: { id: 'p1', name: '旅人', bag: [] } })
+    worldStore.setState({ view: 'battle' })
+    client.onMessage(JSON.stringify({
+      type: 'snapshot',
+      mapId: 'forest_cuiye',
+      self: { id: 'p1', hp: 8, maxHp: 10, mp: 4, maxMp: 4, level: 1, exp: 0, expMax: 10, gold: 0, x: 10, y: 10 },
+      events: [
+        { kind: 'dmg', amount: 6, entityId: 'm1', x: 12, y: 12 },
+        { kind: 'dmg', amount: 3, crit: true, entityId: 'p1', x: 10, y: 10 },
+        { kind: 'heal', amount: 4, entityId: 'p1' },
+        { kind: 'miss', text: '闪避', entityId: 'm1' },
+        { kind: 'text', text: '森林猫倒下了', entityId: 'm1' },
+      ],
+    }))
+    expect(worldStore.getState().battleLog).toEqual([
+      '森林猫倒下了',
+      '闪避',
+      '回复 4',
+      '受到 暴击 3',
+      '造成 6',
+    ])
+    expect(worldStore.getState().floats.map((item) => item.text)).toEqual(['6', '暴3', '+4', '闪', '森林猫倒下了'])
+  })
+
+  it('连招在同一回合只自动攻击一次，召唤兽回合另记', () => {
+    client.saveToken('tok')
+    client.connect()
+    const socket = FakeSocket.last()!
+    socket.open()
+    uiStore.setState({ autoFight: true })
+    worldStore.setState({ view: 'battle' })
+    const yours = {
+      type: 'snapshot',
+      mapId: 'forest_cuiye',
+      self: { id: 'p1', hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 1, exp: 0, expMax: 10, gold: 0, x: 10, y: 10 },
+      bout: { phase: 'choose', yours: true, round: 2, await: 'p1' },
+    }
+    client.onMessage(JSON.stringify(yours))
+    client.onMessage(JSON.stringify(yours))
+    expect(socket.sent.filter((item) => item === JSON.stringify({ type: 'bout', action: 'attack' }))).toHaveLength(1)
+    client.onMessage(JSON.stringify({
+      ...yours,
+      bout: { phase: 'choose', yoursBeast: true, round: 2, await: 'beast-1' },
+    }))
+    expect(socket.sent.filter((item) => item === JSON.stringify({ type: 'bout', action: 'attack' }))).toHaveLength(2)
+    worldStore.setState({ view: 'scene' })
+    client.onMessage(JSON.stringify({
+      ...yours,
+      bout: { phase: 'choose', yours: true, round: 3, await: 'p1' },
+    }))
+    expect(socket.sent.filter((item) => item === JSON.stringify({ type: 'bout', action: 'attack' }))).toHaveLength(2)
+  })
+
   it('档案 404 进入创建角色，不连世界', async () => {
     vi.stubGlobal('fetch', vi.fn(async (path: string) => {
       if (path === '/api/profile') return json({ error: '还没有角色' }, 404)

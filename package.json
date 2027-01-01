@@ -1,18 +1,17 @@
 {
   "name": "float-island",
   "private": true,
-  "version": "0.5.2",
-  "description": "浮岛旅团 V0.5.2：可玩的跨端轻量 MMORPG 垂直切片",
+  "version": "0.6.0",
+  "description": "浮岛旅团 V0.6.0：React 客户端替换 Vue，玩法与协议保持不变",
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,green \"npm run dev -w server\" \"npm run dev -w web\"",
-    "dev:react": "npm run dev -w web-react",
+    "dev:vue": "npm run dev -w web-vue",
     "start": "npm run start -w server",
     "test": "npm run test -w server && npm run test -w web",
     "export-config": "npm run export-config -w server",
     "build": "npm run build -w web",
-    "build:react": "npm run build -w web-react",
-    "typecheck:react": "npm run typecheck -w web-react",
-    "test:react": "npm run test -w web-react"
+    "build:vue": "npm run build -w web-vue",
+    "typecheck": "npm run typecheck -w web"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
@@ -20,6 +19,6 @@
   "workspaces": [
     "server",
     "web",
-    "web-react"
+    "web-vue"
   ]
 }

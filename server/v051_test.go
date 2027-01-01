@@ -14,7 +14,7 @@ func TestFigurePassLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.5.2" || str(cfg["version"]) != "0.5.2" {
+	if str(health["version"]) != "0.6.0" || str(cfg["version"]) != "0.6.0" {
 		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
 	}
 	want := [][4]string{

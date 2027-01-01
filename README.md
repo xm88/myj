@@ -1,8 +1,10 @@
-# 浮岛旅团 V0.5.2
+# 浮岛旅团 V0.6.0
 
 同一账号、同一个角色、同一张世界。PC 浏览器里走路、打怪、契约灵兽；手机或窄屏用「助手」收派遣、看拍卖、公会和旅册。战斗、掉落、经验和金币都由服务器计算。
 
-这一版只改网页上的地图动作标记。自己和旁边的旅人共用一层字，贴在名牌上方。多个动作排成紧凑网格，太多就收成 +N。靠近地图上边缘时改到下方或侧边。系统开了「减少动态效果」时，标记不再做位移动画，字还在。回合、伤害、掉落、税、门和走路速度没改。茶席、表情、称号和任务提示仍按原来的规则显示。V0.5.1 的衣摆、侧脸和对话战斗立绘都还在。没有新的镇上地点。
+这一版把网页客户端从 Vue 换成 React。玩法、数值、美术、REST / WebSocket 协议和 SQLite 都没改。开发端口仍是 5180，生产构建仍写到 `web/dist`。`/api` 和 `/ws` 路径不变。旧存档继续用 `float_token` 登录。系统开了「减少动态效果」时，原来的停动画规则还在。回合、伤害、掉落、税、门和走路速度没改。
+
+Vue 客户端留在 `web-vue/`，只作回滚副本。前端出问题时可以重新构建 Vue，不必回滚数据库。这个仓库准备替换和验证，不直接切换线上部署。
 
 上一版只改网页上的角色样子。星落镇和路上的人仍是圆头短袍，衣摆、围裙、坎肩、甲片和手里的东西把职责拉开。走路时左右收成侧身。对话立绘、附近名册和战斗立绘用同一套造型。系统开了「减少动态效果」时，呼吸和走路会停，人和朝向、描边还在。回合、伤害、掉落、税、门和走路速度没改。艾兰、霍特、米娜、奎因、莎雅、布鲁克、陶德、航标、林守、阿禾、老渔、矿头这些名字没有改。没有新的镇上地点。
 
@@ -87,7 +89,7 @@ npm install
 npm run dev
 ```
 
-服务端使用 Go 1.25 或更新版本。请先安装 Go 并加入 PATH；也可以设置 `GO_BINARY` 指向 Go 可执行文件。项目内若有 `.tools/go/bin/go.exe`，启动脚本会自动使用它。Node.js 只用于 Vue 前端、npm 启动脚本和客户端回归脚本。
+服务端使用 Go 1.25 或更新版本。请先安装 Go 并加入 PATH；也可以设置 `GO_BINARY` 指向 Go 可执行文件。项目内若有 `.tools/go/bin/go.exe`，启动脚本会自动使用它。Node.js 用于 React 前端、npm 启动脚本和客户端回归脚本。
 
 浏览器打开 http://127.0.0.1:5180 ，点「游客进入」。
 
@@ -95,20 +97,19 @@ npm run dev
 - 网页：http://127.0.0.1:5180 （`/api` 和 `/ws` 会转到游戏服务）
 - 数据库文件：`data/float-island.sqlite`（已在 `.gitignore` 里）
 
-V0.6.0 的 P1 另有一个 React 迁移壳，不替代上面的 Vue 网页：
+回滚到 Vue 前端时，不要动数据库：
 
 ```bash
-npm run dev -w server
-npm run dev -w web
-npm run dev -w web-react
+npm run build:vue
+# 把 web-vue/dist 当作静态站点发布，或临时：
+npm run dev:vue
 ```
 
-- Vue：http://127.0.0.1:5180
-- React 壳：http://127.0.0.1:5181 （同样代理 `/api` 和 `/ws`，静态资源共用 `web/public`）
+- Vue 回滚开发页：http://127.0.0.1:5182
+- 生产回滚：用 `web-vue/dist` 替换当前前端静态文件，继续走原来的域名和 `/api`、`/ws`
+- 基线记录见 `docs/react-migration-p0.md`，发布说明见 `docs/react-migration-p6.md`
 
-基线记录见 `docs/react-migration-p0.md`。
-
-`npm test` 跑 Go 公式、账号、事务回滚、拍卖并发、派遣、仓库和 WebSocket 测试。`npm run export-config` 校验 `config/*.json`；配置表现在是服务端直接读取的源数据。升级记录见 `CHANGELOG.md`。
+`npm test` 跑 Go 公式、账号、事务回滚、拍卖并发、派遣、仓库和 WebSocket 测试，以及 React 单元测试和动作标记浏览器回归。`npm run export-config` 校验 `config/*.json`；配置表现在是服务端直接读取的源数据。升级记录见 `CHANGELOG.md`。
 
 也可独立启动服务端：
 
@@ -165,8 +166,8 @@ go build -o ../bin/float-server .
 ```
 server/*.go    Go 游戏服务。账号、世界、战斗、灵伴、背包、拍卖、公会在同一个进程里
 server/src     旧 TypeScript 实现和迁移回归脚本，默认启动不执行这里的服务端
-web/src        Vue 3 冒险界面和助手
-web-react      React 迁移壳（P1，不替代 Vue）
+web/src        React 冒险界面和助手
+web-vue        Vue 3 回滚副本，默认启动不使用
 config         Go 服务端直接读取的 JSON 配置表
 docs           架构、玩法、接口、表结构、新手流程
 ```
@@ -175,7 +176,7 @@ docs           架构、玩法、接口、表结构、新手流程
 
 ## 和方案文档的差别
 
-方案里的运行时是 Unity + Go + PostgreSQL + Redis。服务端已从 TypeScript 迁移到原方案的 Go，保持模块化单体和现有 REST / WebSocket JSON 协议。账号、角色、世界、战斗、灵伴、背包、市场和公会逻辑在 Go 进程内执行。客户端仍是 Vue；数据库暂时保留兼容已有存档的 SQLite，使用纯 Go 驱动，不需要 C 编译器。PostgreSQL 和 Redis 尚未接入，PostgreSQL 建表仍在 `docs/sql/001_postgres.sql`。
+方案里的运行时是 Unity + Go + PostgreSQL + Redis。服务端已从 TypeScript 迁移到原方案的 Go，保持模块化单体和现有 REST / WebSocket JSON 协议。账号、角色、世界、战斗、灵伴、背包、市场和公会逻辑在 Go 进程内执行。客户端现为 React；数据库暂时保留兼容已有存档的 SQLite，使用纯 Go 驱动，不需要 C 编译器。PostgreSQL 和 Redis 尚未接入，PostgreSQL 建表仍在 `docs/sql/001_postgres.sql`。
 
 客户端和服务器之间第一版用 JSON，不使用 Protobuf。消息名字是固定的：`input`、`target`、`skill`、`capture`、`interact`、`snapshot`。以后给独立客户端换编码，不必改玩法。
 

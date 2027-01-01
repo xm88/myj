@@ -1,7 +1,8 @@
-/** 登录后的冒险壳：地图、名册、对话和助手切换。战斗界面和功能面板留给后续阶段。 */
+/** 登录后的冒险壳：地图、名册、对话、战斗和助手切换。功能面板留给后续阶段。 */
 
 import { useEffect, useState } from 'react'
 import { AssistantView } from '../features/assistant/AssistantView'
+import { BattleBoard } from '../features/battle/BattleBoard'
 import { DialogView } from '../features/scene/DialogView'
 import { Roster } from '../features/scene/Roster'
 import { SceneBoard } from '../features/scene/SceneBoard'
@@ -106,6 +107,11 @@ export function GameShell() {
           return
         }
         gameClient.go(near.x, near.y, 'interact', near.focus)
+        return
+      }
+      if (ev.key.toLowerCase() === 'g') {
+        ev.preventDefault()
+        gameClient.guard()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -138,11 +144,12 @@ export function GameShell() {
 
         <div className="mapbar">
           <div className="place">
-            <button className="map-name" type="button" title={map?.desc}>
+            <button className="map-name" type="button" title={self?.targetId ? '回到战斗画面' : map?.desc} onClick={() => { if (self?.targetId) gameClient.setView('battle') }}>
               {map?.name ?? '…'}
               {snap?.line ? <small>{snap.line} 线</small> : null}
             </button>
             {map && map.kind !== 'town' ? <button className="linkish home" type="button" onClick={goHome}>回城</button> : null}
+            {self?.targetId && view === 'scene' ? <button className="linkish" type="button" onClick={() => gameClient.setView('battle')}>返回战斗</button> : null}
           </div>
           <div className="map-acts">
             {questLine ? <button className="quest-chip" type="button" title="点这里去交任务，或走到下一步" onClick={() => gameClient.pursue()}>{questLine}</button> : null}
@@ -165,10 +172,9 @@ export function GameShell() {
         </div>
 
         <div className="play">
-          <SceneBoard />
+          {view === 'battle' ? <BattleBoard /> : <SceneBoard />}
           <Roster />
           {dialog ? <DialogView /> : null}
-          {view === 'battle' ? <p className="hint battle-hold">战斗还在进行。地图上的落点和飘字还在，完整战斗界面留给后续阶段。</p> : null}
           {help ? (
             <section className="note">
               <header><b>怎么玩</b><button type="button" onClick={() => setHelp(false)}>关闭</button></header>

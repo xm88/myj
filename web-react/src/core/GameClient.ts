@@ -285,6 +285,10 @@ export class GameClient {
     this.send({ type: 'bout', action, ...extra })
   }
 
+  setView(view: 'scene' | 'battle') {
+    worldStore.setState({ view })
+  }
+
   pursue(questId?: string) {
     const profile = profileStore.getState().profile
     const snap = worldStore.getState().snap

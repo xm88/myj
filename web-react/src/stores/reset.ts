@@ -4,10 +4,14 @@ import { initialProfile, profileStore } from './profileStore'
 import { initialSession, sessionStore } from './sessionStore'
 import { initialUi, uiStore } from './uiStore'
 import { initialWorld, worldStore } from './worldStore'
+import { initialPick, pickStore } from '../features/panels/panelPick'
+import { handoffStore, initialHandoff } from '../features/panels/panelHandoff'
 
 export function resetStores() {
   sessionStore.setState(initialSession(), true)
   worldStore.setState(initialWorld(), true)
   profileStore.setState(initialProfile(), true)
   uiStore.setState(initialUi(), true)
+  pickStore.setState(initialPick(), true)
+  handoffStore.setState(initialHandoff(), true)
 }

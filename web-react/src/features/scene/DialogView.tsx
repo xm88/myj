@@ -1,4 +1,4 @@
-/** 地图上的 NPC 对话。功能面板仍留给后续阶段，这里只处理对话本身。 */
+/** 地图上的 NPC 对话。服务入口会打开对应功能面板。 */
 
 import { gameClient } from '../../core/GameClient'
 import { lookForNpc } from '../../game/look'
@@ -42,12 +42,12 @@ export function DialogView() {
   if (!dialog) return null
   const topics = Array.isArray(dialog.topics) ? dialog.topics : []
   const actions = Array.isArray(dialog.actions) ? dialog.actions : []
-  const gifts = actions.filter((action) => action.id === 'gift')
-  const services = actions.filter((action) => String(action.id).startsWith('open:'))
-  const quests = topics.filter((topic) => topic.kind === 'turnin' || topic.kind === 'accept')
+  const gifts = actions.filter((action: any) => action.id === 'gift')
+  const services = actions.filter((action: any) => String(action.id).startsWith('open:'))
+  const quests = topics.filter((topic: any) => topic.kind === 'turnin' || topic.kind === 'accept')
   const choices = [...quests, ...gifts, ...services]
-  const hasQuestChoice = topics.some((topic) => topic.kind === 'turnin' || topic.kind === 'accept')
-  const row = npcs.find((npc) => npc.id === String(dialog.npcId || ''))
+  const hasQuestChoice = topics.some((topic: any) => topic.kind === 'turnin' || topic.kind === 'accept')
+  const row = npcs.find((npc: any) => npc.id === String(dialog.npcId || ''))
   const bust = lookForNpc(String(dialog.npcId || ''), row?.title || dialog.title || '', row?.panels ?? [])
 
   function choiceNo(id: string) {
@@ -101,7 +101,7 @@ export function DialogView() {
                 </article>
               ))}
               <div className="talk-choices">
-                {topics.filter((item) => item.kind !== 'progress').map((topic) => (
+                {topics.filter((item: any) => item.kind !== 'progress').map((topic) => (
                   <button key={'c' + topic.id} className={topic.kind === 'turnin' ? 'talk-choice lantern' : 'talk-choice'} type="button" onClick={() => void chooseDialog(topic.id)}>
                     {choiceNo(topic.id) ? <em className="key">{choiceNo(topic.id)}</em> : null}
                     <span>{topic.kind === 'turnin' ? '交付' : '接受'} · {topic.name}</span>

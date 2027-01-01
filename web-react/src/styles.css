@@ -2,53 +2,17 @@
 
 html, body, #root { margin: 0; height: 100%; }
 
-/* P2 冒险壳还没有地图，顶栏要能看见角色名和助手入口。 */
-.p2-desk.desk {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100%;
-  background: var(--page);
-}
-.p2-desk .mast {
-  position: relative;
-  top: auto;
-  left: auto;
-  right: auto;
-  width: 100%;
-  max-width: none;
-  transform: none;
-  padding: 6px 10px;
-  background: linear-gradient(180deg, var(--wood-hi), var(--bar) 42%, var(--bar-2));
-  border-radius: 0;
-}
-.p2-desk .mast .mark,
-.p2-desk .mast .brand,
-.p2-desk .mast-user span,
-.p2-desk .mast .name-link {
-  display: inline;
-}
-.p2-desk .mast .mark {
-  display: inline-block;
-  width: 28px;
-  height: 28px;
-}
-.p2-stage {
-  display: grid;
-  place-items: center;
-  padding: 24px 16px;
-  background:
-    linear-gradient(180deg, rgba(92, 57, 24, 0.28), rgba(203, 184, 146, 0.22)),
-    url('/art/fi-ui-login.jpg?v=q2') center/cover no-repeat,
-    var(--page);
-}
-.p2-stage .card h1,
-.p2-stage .card .lede,
-.p2-stage .facts {
-  margin-left: 22px;
-  margin-right: 22px;
-}
-.p2-stage .facts { padding-left: 18px; line-height: 1.6; }
 .gate .toasts { position: static; }
+
+.battle-hold {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  margin: 0;
+  padding: 6px 10px;
+  background: rgba(255, 248, 234, 0.92);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .assistant .sheet,

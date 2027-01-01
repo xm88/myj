@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function DispatchPanel() {
 
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const pickedId = useStore(pickStore, (s) => s.pickedId)
   const nodeId = useStore(pickStore, (s) => s.nodeId)
   const durationId = useStore(pickStore, (s) => s.durationId)

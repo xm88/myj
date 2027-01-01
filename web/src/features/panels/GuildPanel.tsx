@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function GuildPanel() {
 
-  const { profile, guilds } = usePanel()
+  const { profile, guilds } = usePanel({ guilds: true })
   const guildTab = useStore(pickStore, (s) => s.guildTab)
   const setGuildTab = (guildTab: 'hall' | 'roster' | 'list') => pickStore.setState({ guildTab })
   const [guildName, setGuildName] = useState('')

@@ -9,7 +9,7 @@ import { usePanel } from './usePanel'
 import { act } from './panelApi'
 
 export function StallPanel() {
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const stallFocus = useUi((s) => s.stallFocus)
   const [stalls, setStalls] = useState<any[]>([])
   const [detail, setDetail] = useState<any>(null)

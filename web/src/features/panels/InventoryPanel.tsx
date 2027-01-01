@@ -70,8 +70,12 @@ export function EquipmentPanel() {
   )
 }
 
+/** 测试用：记录背包面板实际渲染次数。 */
+export const inventoryPanelRenderCount = { current: 0 }
+
 export function InventoryPanel() {
-  const { profile, config } = usePanel()
+  inventoryPanelRenderCount.current += 1
+  const { profile, config } = usePanel({ config: true })
   const bagTab = useStore(pickStore, (s) => s.bagTab)
   const bagFilter = useStore(pickStore, (s) => s.bagFilter)
   const bagSort = useStore(pickStore, (s) => s.bagSort)

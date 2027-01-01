@@ -1,61 +1,69 @@
 /** 镇上日常入口。只负责按面板 ID 选出对应活动，不合并各活动的条件和指令。 */
 
-import type { ReactNode } from 'react'
-import { CastPanel } from './CastPanel'
-import { PinchPanel } from './PinchPanel'
-import { TeaPanel } from './TeaPanel'
-import { LampPanel } from './LampPanel'
-import { LanePanel } from './LanePanel'
-import { YardPanel } from './YardPanel'
-import { NichePanel } from './NichePanel'
-import { BedPanel } from './BedPanel'
-import { HallPanel } from './HallPanel'
-import { StovePanel } from './StovePanel'
-import { CribPanel } from './CribPanel'
-import { MillPanel } from './MillPanel'
-import { LoomPanel } from './LoomPanel'
-import { KilnPanel } from './KilnPanel'
-import { RidgePanel } from './RidgePanel'
-import { SchoolPanel } from './SchoolPanel'
-import { KitePanel } from './KitePanel'
-import { StarPanel } from './StarPanel'
-import { WinePanel } from './WinePanel'
-import { FanPanel } from './FanPanel'
-import { FloraPanel } from './FloraPanel'
-import { ParasolPanel } from './ParasolPanel'
-import { PastryPanel } from './PastryPanel'
-import { SugarPanel } from './SugarPanel'
-import { KnotPanel } from './KnotPanel'
+import { lazy, type ComponentType } from 'react'
 
-const TOWN: Record<string, () => ReactNode> = {
-  cast: () => <CastPanel />,
-  pinch: () => <PinchPanel />,
-  tea: () => <TeaPanel />,
-  lamp: () => <LampPanel />,
-  lane: () => <LanePanel />,
-  yard: () => <YardPanel />,
-  niche: () => <NichePanel />,
-  bed: () => <BedPanel />,
-  hall: () => <HallPanel />,
-  stove: () => <StovePanel />,
-  crib: () => <CribPanel />,
-  mill: () => <MillPanel />,
-  loom: () => <LoomPanel />,
-  kiln: () => <KilnPanel />,
-  ridge: () => <RidgePanel />,
-  school: () => <SchoolPanel />,
-  kite: () => <KitePanel />,
-  star: () => <StarPanel />,
-  wine: () => <WinePanel />,
-  fan: () => <FanPanel />,
-  flora: () => <FloraPanel />,
-  parasol: () => <ParasolPanel />,
-  pastry: () => <PastryPanel />,
-  sugar: () => <SugarPanel />,
-  knot: () => <KnotPanel />,
+function lazyTown(loader: () => Promise<Record<string, unknown>>, name: string) {
+  return lazy(() => loader().then((mod) => ({ default: mod[name] as ComponentType })))
+}
+
+const TOWN: Record<string, ReturnType<typeof lazyTown>> = {
+  cast: lazyTown(() => import('./CastPanel'), 'CastPanel'),
+  pinch: lazyTown(() => import('./PinchPanel'), 'PinchPanel'),
+  tea: lazyTown(() => import('./TeaPanel'), 'TeaPanel'),
+  lamp: lazyTown(() => import('./LampPanel'), 'LampPanel'),
+  lane: lazyTown(() => import('./LanePanel'), 'LanePanel'),
+  yard: lazyTown(() => import('./YardPanel'), 'YardPanel'),
+  niche: lazyTown(() => import('./NichePanel'), 'NichePanel'),
+  bed: lazyTown(() => import('./BedPanel'), 'BedPanel'),
+  hall: lazyTown(() => import('./HallPanel'), 'HallPanel'),
+  stove: lazyTown(() => import('./StovePanel'), 'StovePanel'),
+  crib: lazyTown(() => import('./CribPanel'), 'CribPanel'),
+  mill: lazyTown(() => import('./MillPanel'), 'MillPanel'),
+  loom: lazyTown(() => import('./LoomPanel'), 'LoomPanel'),
+  kiln: lazyTown(() => import('./KilnPanel'), 'KilnPanel'),
+  ridge: lazyTown(() => import('./RidgePanel'), 'RidgePanel'),
+  school: lazyTown(() => import('./SchoolPanel'), 'SchoolPanel'),
+  kite: lazyTown(() => import('./KitePanel'), 'KitePanel'),
+  star: lazyTown(() => import('./StarPanel'), 'StarPanel'),
+  wine: lazyTown(() => import('./WinePanel'), 'WinePanel'),
+  fan: lazyTown(() => import('./FanPanel'), 'FanPanel'),
+  flora: lazyTown(() => import('./FloraPanel'), 'FloraPanel'),
+  parasol: lazyTown(() => import('./ParasolPanel'), 'ParasolPanel'),
+  pastry: lazyTown(() => import('./PastryPanel'), 'PastryPanel'),
+  sugar: lazyTown(() => import('./SugarPanel'), 'SugarPanel'),
+  knot: lazyTown(() => import('./KnotPanel'), 'KnotPanel'),
+}
+
+export function preloadTownPanels() {
+  void import('./CastPanel')
+  void import('./PinchPanel')
+  void import('./TeaPanel')
+  void import('./LampPanel')
+  void import('./LanePanel')
+  void import('./YardPanel')
+  void import('./NichePanel')
+  void import('./BedPanel')
+  void import('./HallPanel')
+  void import('./StovePanel')
+  void import('./CribPanel')
+  void import('./MillPanel')
+  void import('./LoomPanel')
+  void import('./KilnPanel')
+  void import('./RidgePanel')
+  void import('./SchoolPanel')
+  void import('./KitePanel')
+  void import('./StarPanel')
+  void import('./WinePanel')
+  void import('./FanPanel')
+  void import('./FloraPanel')
+  void import('./ParasolPanel')
+  void import('./PastryPanel')
+  void import('./SugarPanel')
+  void import('./KnotPanel')
 }
 
 export function TownActivityPanel({ panel }: { panel: string }) {
-  const view = TOWN[panel]
-  return view ? <>{view()}</> : null
+  const View = TOWN[panel]
+  if (!View) return null
+  return <View />
 }

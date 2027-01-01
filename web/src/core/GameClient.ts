@@ -19,6 +19,20 @@ export interface GameClientOptions {
   cancel?: (id: number) => void
 }
 
+function snapshotProfileChanged(profile: Profile, msg: Snapshot) {
+  const self = msg.self
+  if (!self) return false
+  return profile.hp !== self.hp
+    || profile.maxHp !== self.maxHp
+    || profile.mp !== self.mp
+    || profile.maxMp !== self.maxMp
+    || profile.level !== self.level
+    || profile.exp !== self.exp
+    || profile.expMax !== self.expMax
+    || profile.gold !== self.gold
+    || profile.mapId !== msg.mapId
+}
+
 export class GameClient {
   private ws: WebSocket | null = null
   private socketSeq = 0
@@ -442,7 +456,7 @@ export class GameClient {
 
   private applySnapshot(msg: Snapshot) {
     const profile = profileStore.getState().profile
-    if (profile && msg.self) {
+    if (profile && msg.self && snapshotProfileChanged(profile, msg)) {
       profileStore.setState({
         profile: {
           ...profile,
@@ -477,7 +491,8 @@ export class GameClient {
     let view = world.view
     if (msg.bout?.phase === 'fled' || msg.bout?.phase === 'defeat') view = 'scene'
     worldStore.setState({ snap: msg, view })
-    uiStore.setState({ log: uiStore.getState().log.slice(0, 24) })
+    const log = uiStore.getState().log
+    if (log.length > 24) uiStore.setState({ log: log.slice(0, 24) })
     if ((msg.bout?.yours || msg.bout?.yoursBeast) && ui.autoFight && view === 'battle') {
       const key = `${msg.bout.id ?? ''}:${msg.bout.round}:${msg.bout.await}:${msg.bout.yoursBeast ? 'beast' : 'you'}`
       if (worldStore.getState().lastBoutKey !== key) {

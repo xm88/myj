@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function CraftPanel() {
 
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const craftTab = useStore(pickStore, (s) => s.craftTab)
   const pickedId = useStore(pickStore, (s) => s.pickedId)
   const craftFlash = useStore(pickStore, (s) => s.craftFlash)

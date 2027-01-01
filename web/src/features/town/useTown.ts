@@ -15,8 +15,14 @@ export function useClock(ms = 1000) {
 
 export function useTown() {
   const profile = useProfile((state) => state.profile) as Record<string, any> | null
-  const snap = useWorld((state) => state.snap) as Record<string, any> | null
+  const mapId = useWorld((state) => state.snap?.mapId ?? null)
+  const castUntil = useWorld((state) => state.snap?.self?.castUntil)
+  const pinchUntil = useWorld((state) => state.snap?.self?.pinchUntil)
   const clock = useClock()
+  const snap = {
+    mapId,
+    self: { castUntil, pinchUntil },
+  }
   return {
     profile,
     snap,

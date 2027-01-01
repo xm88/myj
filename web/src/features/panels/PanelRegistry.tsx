@@ -1,35 +1,73 @@
 /** 功能弹窗总入口：按面板 ID 挂上对应玩法，地图快照不会带动这里重绘。 */
 
-import { useEffect } from 'react'
+import { lazy, memo, Suspense, useEffect, type ComponentType } from 'react'
 import { useStore } from 'zustand'
 import { useProfile, useUi } from '../../stores/hooks'
-import { AlbumPanel } from './AlbumPanel'
-import { CraftPanel } from './CraftPanel'
-import { DispatchPanel } from './DispatchPanel'
-import { DungeonPanel } from './DungeonPanel'
-import { DyePanel } from './DyePanel'
-import { GuildPanel } from './GuildPanel'
-import { InfoPanel } from './InfoPanel'
-import { InventoryPanel } from './InventoryPanel'
-import { LooksPanel } from './LooksPanel'
-import { MarketPanel } from './MarketPanel'
-import { MeritPanel } from './MeritPanel'
-import { MountPanel } from './MountPanel'
-import { PanelDetails } from './PanelDetails'
-import { PartyPanel } from './PartyPanel'
-import { PetPanel } from './PetPanel'
-import { QuestPanel } from './QuestPanel'
-import { ShopPanel } from './ShopPanel'
-import { SlatePanel } from './SlatePanel'
-import { SocialPanel } from './SocialPanel'
-import { StallPanel } from './StallPanel'
-import { TradePanel } from './TradePanel'
-import { TrailPanel } from './TrailPanel'
-import { WorldMapPanel } from './WorldMapPanel'
-import { TownActivityPanel } from '../town/TownActivityPanel'
+import { profileStore } from '../../stores/profileStore'
 import { PANEL_KICKERS, PANEL_TITLES, TOWN_PANELS } from './panelMeta'
 import { closePanel, loadSide } from './panelApi'
 import { pickStore, resetPick } from './panelPick'
+
+function lazyNamed(loader: () => Promise<Record<string, unknown>>, name: string) {
+  return lazy(() => loader().then((mod) => ({ default: mod[name] as ComponentType<any> })))
+}
+
+const AlbumPanel = lazyNamed(() => import('./AlbumPanel'), 'AlbumPanel')
+const CraftPanel = lazyNamed(() => import('./CraftPanel'), 'CraftPanel')
+const DispatchPanel = lazyNamed(() => import('./DispatchPanel'), 'DispatchPanel')
+const DungeonPanel = lazyNamed(() => import('./DungeonPanel'), 'DungeonPanel')
+const DyePanel = lazyNamed(() => import('./DyePanel'), 'DyePanel')
+const GuildPanel = lazyNamed(() => import('./GuildPanel'), 'GuildPanel')
+const InfoPanel = lazyNamed(() => import('./InfoPanel'), 'InfoPanel')
+const InventoryPanel = lazyNamed(() => import('./InventoryPanel'), 'InventoryPanel')
+const LooksPanel = lazyNamed(() => import('./LooksPanel'), 'LooksPanel')
+const MarketPanel = lazyNamed(() => import('./MarketPanel'), 'MarketPanel')
+const MeritPanel = lazyNamed(() => import('./MeritPanel'), 'MeritPanel')
+const MountPanel = lazyNamed(() => import('./MountPanel'), 'MountPanel')
+const PanelDetails = lazyNamed(() => import('./PanelDetails'), 'PanelDetails')
+const PartyPanel = lazyNamed(() => import('./PartyPanel'), 'PartyPanel')
+const PetPanel = lazyNamed(() => import('./PetPanel'), 'PetPanel')
+const QuestPanel = lazyNamed(() => import('./QuestPanel'), 'QuestPanel')
+const ShopPanel = lazyNamed(() => import('./ShopPanel'), 'ShopPanel')
+const SlatePanel = lazyNamed(() => import('./SlatePanel'), 'SlatePanel')
+const SocialPanel = lazyNamed(() => import('./SocialPanel'), 'SocialPanel')
+const StallPanel = lazyNamed(() => import('./StallPanel'), 'StallPanel')
+const TradePanel = lazyNamed(() => import('./TradePanel'), 'TradePanel')
+const TrailPanel = lazyNamed(() => import('./TrailPanel'), 'TrailPanel')
+const WorldMapPanel = lazyNamed(() => import('./WorldMapPanel'), 'WorldMapPanel')
+const TownActivityPanel = lazyNamed(() => import('../town/TownActivityPanel'), 'TownActivityPanel')
+
+const PANEL_LOADERS = [
+  () => import('./AlbumPanel'),
+  () => import('./CraftPanel'),
+  () => import('./DispatchPanel'),
+  () => import('./DungeonPanel'),
+  () => import('./DyePanel'),
+  () => import('./GuildPanel'),
+  () => import('./InfoPanel'),
+  () => import('./InventoryPanel'),
+  () => import('./LooksPanel'),
+  () => import('./MarketPanel'),
+  () => import('./MeritPanel'),
+  () => import('./MountPanel'),
+  () => import('./PanelDetails'),
+  () => import('./PartyPanel'),
+  () => import('./PetPanel'),
+  () => import('./QuestPanel'),
+  () => import('./ShopPanel'),
+  () => import('./SlatePanel'),
+  () => import('./SocialPanel'),
+  () => import('./StallPanel'),
+  () => import('./TradePanel'),
+  () => import('./TrailPanel'),
+  () => import('./WorldMapPanel'),
+  () => import('../town/TownActivityPanel'),
+]
+
+export function preloadPanels() {
+  for (const load of PANEL_LOADERS) void load()
+  void import('../town/TownActivityPanel').then((mod) => mod.preloadTownPanels())
+}
 
 const shelfRows = [
   { id: 'sundry' as const, name: '杂物仓' },
@@ -41,9 +79,10 @@ function itemShelf(item: { bin?: string }) {
   return item.bin === 'stock' || item.bin === 'keeps' ? item.bin : 'sundry'
 }
 
-export function PanelRegistry() {
+export const PanelRegistry = memo(function PanelRegistry() {
   const panel = useUi((state) => state.panel)
-  const profile = useProfile((state) => state.profile) as Record<string, any> | null
+  const bag = useProfile((state) => state.profile?.bag) as unknown[] | undefined
+  const bank = useProfile((state) => state.profile?.bank) as { bin?: string }[] | undefined
   const config = useProfile((state) => state.config) as Record<string, any> | null
   const bagTab = useStore(pickStore, (s) => s.bagTab)
   const bagFilter = useStore(pickStore, (s) => s.bagFilter)
@@ -58,7 +97,7 @@ export function PanelRegistry() {
 
   useEffect(() => {
     if (!panel) return
-    resetPick(panel, profile)
+    resetPick(panel, profileStore.getState().profile)
     void loadSide()
   }, [panel])
 
@@ -67,8 +106,68 @@ export function PanelRegistry() {
   const kicker = PANEL_KICKERS[panel] ?? ''
   const wide = panel === 'travel' || panel === 'album' || panel === 'merit'
 
+  return (
+    <Suspense fallback={null}>
+      <PanelWindow
+        panel={panel}
+        title={title}
+        kicker={kicker}
+        wide={wide}
+        bag={bag}
+        bank={bank}
+        bankCap={bankCap}
+        bagTab={bagTab}
+        bagFilter={bagFilter}
+        bagSort={bagSort}
+        bankShelf={bankShelf}
+        craftTab={craftTab}
+        marketTab={marketTab}
+        socialTab={socialTab}
+        guildTab={guildTab}
+        infoTab={infoTab}
+      />
+    </Suspense>
+  )
+})
+
+function PanelWindow({
+  panel,
+  title,
+  kicker,
+  wide,
+  bag,
+  bank,
+  bankCap,
+  bagTab,
+  bagFilter,
+  bagSort,
+  bankShelf,
+  craftTab,
+  marketTab,
+  socialTab,
+  guildTab,
+  infoTab,
+}: {
+  panel: string
+  title: string
+  kicker: string
+  wide: boolean
+  bag: unknown[] | undefined
+  bank: { bin?: string }[] | undefined
+  bankCap: number
+  bagTab: string
+  bagFilter: string
+  bagSort: string
+  bankShelf: string
+  craftTab: string
+  marketTab: string
+  socialTab: string
+  guildTab: string
+  infoTab: string
+}) {
+
   function shelfCount(id: string) {
-    return (profile?.bank ?? []).filter((item: { bin?: string }) => itemShelf(item) === id).length
+    return (bank ?? []).filter((item: { bin?: string }) => itemShelf(item) === id).length
   }
 
   return (
@@ -84,8 +183,8 @@ export function PanelRegistry() {
       {panel === 'bag' ? (
         <div className="seg">
           <button className={bagTab === 'gear' ? 'on' : ''} type="button" onClick={() => pickStore.setState({ bagTab: 'gear', pickedId: null })}>装备</button>
-          <button className={bagTab === 'bag' ? 'on' : ''} type="button" onClick={() => pickStore.setState({ bagTab: 'bag', pickedId: null })}>背包 {profile?.bag?.length ?? 0}</button>
-          <button className={bagTab === 'bank' ? 'on' : ''} type="button" onClick={() => pickStore.setState({ bagTab: 'bank', pickedId: null })}>仓库 {profile?.bank?.length ?? 0}/{bankCap}</button>
+          <button className={bagTab === 'bag' ? 'on' : ''} type="button" onClick={() => pickStore.setState({ bagTab: 'bag', pickedId: null })}>背包 {bag?.length ?? 0}</button>
+          <button className={bagTab === 'bank' ? 'on' : ''} type="button" onClick={() => pickStore.setState({ bagTab: 'bank', pickedId: null })}>仓库 {bank?.length ?? 0}/{bankCap}</button>
         </div>
       ) : null}
       {panel === 'bag' && bagTab === 'bank' ? (
@@ -148,31 +247,31 @@ export function PanelRegistry() {
       ) : null}
 
       <div className="panel-body">
-        {panel === 'album' ? <AlbumPanel /> : null}
-        {panel === 'bag' ? <InventoryPanel /> : null}
-        {panel === 'pets' ? <PetPanel /> : null}
-        {panel === 'dispatch' ? <DispatchPanel /> : null}
-        {panel === 'craft' ? <CraftPanel /> : null}
-        {panel === 'market' ? <MarketPanel /> : null}
-        {panel === 'guild' ? <GuildPanel /> : null}
-        {panel === 'dye' ? <DyePanel /> : null}
-        {panel === 'looks' ? <LooksPanel /> : null}
-        {TOWN_PANELS.has(panel) ? <TownActivityPanel panel={panel} /> : null}
-        {panel === 'merit' ? <MeritPanel /> : null}
-        {panel === 'trail' ? <TrailPanel /> : null}
-        {panel === 'mount' ? <MountPanel /> : null}
-        {panel === 'dungeon' ? <DungeonPanel /> : null}
-        {panel === 'travel' ? <WorldMapPanel /> : null}
-        {panel === 'stall' ? <StallPanel /> : null}
-        {panel === 'trade' ? <TradePanel /> : null}
-        {panel === 'quest' ? <QuestPanel /> : null}
-        {panel === 'shop' ? <ShopPanel /> : null}
-        {panel === 'party' ? <PartyPanel /> : null}
-        {panel === 'info' ? <InfoPanel /> : null}
-        {panel === 'social' ? <SocialPanel /> : null}
-        {panel === 'slate' ? <SlatePanel /> : null}
+          {panel === 'album' ? <AlbumPanel /> : null}
+          {panel === 'bag' ? <InventoryPanel /> : null}
+          {panel === 'pets' ? <PetPanel /> : null}
+          {panel === 'dispatch' ? <DispatchPanel /> : null}
+          {panel === 'craft' ? <CraftPanel /> : null}
+          {panel === 'market' ? <MarketPanel /> : null}
+          {panel === 'guild' ? <GuildPanel /> : null}
+          {panel === 'dye' ? <DyePanel /> : null}
+          {panel === 'looks' ? <LooksPanel /> : null}
+          {TOWN_PANELS.has(panel) ? <TownActivityPanel panel={panel} /> : null}
+          {panel === 'merit' ? <MeritPanel /> : null}
+          {panel === 'trail' ? <TrailPanel /> : null}
+          {panel === 'mount' ? <MountPanel /> : null}
+          {panel === 'dungeon' ? <DungeonPanel /> : null}
+          {panel === 'travel' ? <WorldMapPanel /> : null}
+          {panel === 'stall' ? <StallPanel /> : null}
+          {panel === 'trade' ? <TradePanel /> : null}
+          {panel === 'quest' ? <QuestPanel /> : null}
+          {panel === 'shop' ? <ShopPanel /> : null}
+          {panel === 'party' ? <PartyPanel /> : null}
+          {panel === 'info' ? <InfoPanel /> : null}
+          {panel === 'social' ? <SocialPanel /> : null}
+          {panel === 'slate' ? <SlatePanel /> : null}
+          <PanelDetails />
       </div>
-      <PanelDetails />
     </section>
   )
 }

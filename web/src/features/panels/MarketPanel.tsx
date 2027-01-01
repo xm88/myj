@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function MarketPanel() {
 
-  const { profile, config, market } = usePanel()
+  const { profile, config, market } = usePanel({ config: true, market: true })
   const marketTab = useStore(pickStore, (s) => s.marketTab)
   const pickedId = useStore(pickStore, (s) => s.pickedId)
   const picked = (() => {

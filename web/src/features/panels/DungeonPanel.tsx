@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function DungeonPanel() {
 
-  const { profile, config, snap, party } = usePanel()
+  const { profile, config, snap, party } = usePanel({ config: true, snap: 'map', party: true })
   const ruins = (config?.maps ?? []).find((item: any) => item.id === 'dungeon_ruins')
   const ruinsFoes = (() => {
     const seen = new Set<string>()

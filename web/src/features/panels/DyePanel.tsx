@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function DyePanel() {
 
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const [dyePick, setDyePick] = useState('')
   const dyeRows = (config?.dyes ?? profile?.dyes ?? []) as any[]
   const wornDyeId = String(profile?.dye || 'tea')

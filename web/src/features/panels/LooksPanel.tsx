@@ -43,7 +43,7 @@ function whole(value: unknown) {
 
 export function LooksPanel() {
 
-  const { profile, config } = usePanel()
+  const { profile, config } = usePanel({ config: true })
   const [lookName, setLookName] = useState('')
   const [lookPick, setLookPick] = useState('')
   const [sashPick, setSashPick] = useState('')

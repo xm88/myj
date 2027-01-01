@@ -27,7 +27,7 @@
 
 /* 基础尺寸与控件重置，避免浏览器默认样式造成布局差异。 */
 * { box-sizing: border-box; }
-html, body, #app { margin: 0; height: 100%; }
+html, body, #root { margin: 0; height: 100%; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: default; }
@@ -4432,4 +4432,17 @@ button.item { width: 100%; text-align: left; color: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .action-marks, .action-marks .emote-bubble { visibility: visible; opacity: 1; animation: none !important; transition: none !important; }
+}
+
+html, body, #root { margin: 0; height: 100%; }
+
+.gate .toasts { position: static; }
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant .sheet,
+  .toast,
+  .btn {
+    transition: none;
+    animation: none;
+  }
 }

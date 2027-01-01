@@ -106,6 +106,106 @@ describe('GameClient 会话', () => {
     expect(uiStore.getState().toasts.some((item) => item.text === '登录已过期')).toBe(true)
   })
 
+  it('意外断线后会重新建立连接', () => {
+    client.saveToken('tok')
+    client.connect()
+    FakeSocket.last()?.open()
+    FakeSocket.last()?.close(1006)
+    expect(FakeSocket.instances).toHaveLength(1)
+    flush(800)
+    expect(FakeSocket.instances).toHaveLength(2)
+    FakeSocket.last()?.open()
+    expect(sessionStore.getState().connected).toBe(true)
+  })
+
+  it('重连后旧连接的消息不能改新会话', () => {
+    client.saveToken('tok')
+    profileStore.setState({ profile: { id: 'p1', name: '旅人', gold: 4, bag: [{ id: 'keep' }] } })
+    client.connect()
+    const first = FakeSocket.last()!
+    first.open()
+    first.close(1006)
+    flush(800)
+    const second = FakeSocket.last()!
+    second.open()
+    first.message({
+      type: 'snapshot',
+      mapId: 'town_starfall',
+      self: { hp: 1, maxHp: 1, mp: 1, maxMp: 1, level: 1, exp: 0, expMax: 1, gold: 999, x: 0, y: 0 },
+    })
+    expect(worldStore.getState().snap).toBeNull()
+    expect(profileStore.getState().profile?.gold).toBe(4)
+    second.message({
+      type: 'snapshot',
+      mapId: 'town_starfall',
+      self: { hp: 10, maxHp: 10, mp: 4, maxMp: 4, level: 2, exp: 3, expMax: 9, gold: 8, x: 1, y: 2 },
+    })
+    expect(profileStore.getState().profile?.gold).toBe(8)
+  })
+
+  it('退出后过期的档案请求不能把角色写回来', async () => {
+    let resolveProfile: (value: Response) => void = () => undefined
+    vi.stubGlobal('fetch', vi.fn((path: string) => {
+      if (path === '/api/profile') {
+        return new Promise<Response>((resolve) => {
+          resolveProfile = resolve
+        })
+      }
+      return Promise.resolve(json({}))
+    }))
+    client.saveToken('tok')
+    const pending = client.refresh()
+    client.logout()
+    resolveProfile(json({ id: 'old', name: '旧档', gold: 3, bag: [] }))
+    await pending
+    expect(sessionStore.getState().token).toBe('')
+    expect(profileStore.getState().profile).toBeNull()
+  })
+
+  it('过期的操作结果不能覆盖更新的档案', async () => {
+    let resolveAct: (value: Response) => void = () => undefined
+    vi.stubGlobal('fetch', vi.fn((path: string) => {
+      if (path === '/api/mail/claim') {
+        return new Promise<Response>((resolve) => {
+          resolveAct = resolve
+        })
+      }
+      if (path === '/api/profile') {
+        return Promise.resolve(json({ id: 'p', name: '旅人', gold: 9, bag: [{ id: 'fresh' }] }))
+      }
+      return Promise.resolve(json({}))
+    }))
+    client.saveToken('tok')
+    profileStore.setState({ profile: { id: 'p', name: '旅人', gold: 4, bag: [{ id: 'old' }] } })
+    const pending = client.act('/api/mail/claim', { id: 'mail-1' })
+    await client.refresh()
+    expect(profileStore.getState().profile?.gold).toBe(9)
+    resolveAct(json({ profile: { id: 'p', name: '旅人', gold: 1, bag: [{ id: 'stale' }] } }))
+    await pending
+    expect(profileStore.getState().profile?.gold).toBe(9)
+    expect(profileStore.getState().profile?.bag).toEqual([{ id: 'fresh' }])
+  })
+
+  it('退出后过期的领取结果不能恢复档案', async () => {
+    let resolveAct: (value: Response) => void = () => undefined
+    vi.stubGlobal('fetch', vi.fn((path: string) => {
+      if (path === '/api/dispatches/claim') {
+        return new Promise<Response>((resolve) => {
+          resolveAct = resolve
+        })
+      }
+      return Promise.resolve(json({}))
+    }))
+    client.saveToken('tok')
+    profileStore.setState({ profile: { id: 'p', name: '旅人', gold: 4, bag: [] } })
+    const pending = client.act('/api/dispatches/claim', { id: 'job-1' })
+    client.logout()
+    resolveAct(json({ profile: { id: 'p', name: '旅人', gold: 4, bag: [{ id: 'loot' }] } }))
+    await pending
+    expect(profileStore.getState().profile).toBeNull()
+    expect(uiStore.getState().trade).toBeNull()
+  })
+
   it('旧连接的消息不能覆盖新会话', () => {
     client.saveToken('old')
     client.connect()

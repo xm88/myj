@@ -86,7 +86,10 @@ export class GameClient {
       retryDelay: 800,
       connected: false,
     })
-    profileStore.setState({ profile: null })
+    profileStore.setState({
+      profileEpoch: profileStore.getState().profileEpoch + 1,
+      profile: null,
+    })
     localStorage.removeItem('float_token')
     this.ws?.close()
     this.ws = null
@@ -237,8 +240,16 @@ export class GameClient {
   }
 
   async act(path: string, body?: unknown) {
+    const token = sessionStore.getState().token
+    const epoch = profileStore.getState().profileEpoch
     try {
       const result = await api<Record<string, unknown>>(path, body ?? {})
+      // 退出或更新的档案请求已经落地时，丢掉这次过期结果，避免把旧角色写回来。
+      if (!token || sessionStore.getState().token !== token) return result
+      if (epoch !== profileStore.getState().profileEpoch) {
+        await this.refresh()
+        return result
+      }
       if (result?.profile) {
         profileStore.setState({
           profileEpoch: profileStore.getState().profileEpoch + 1,
@@ -250,14 +261,14 @@ export class GameClient {
           profile: result as Profile,
         })
       } else await this.refresh()
-      if (result && Object.prototype.hasOwnProperty.call(result, 'trade')) {
+      if (sessionStore.getState().token === token && result && Object.prototype.hasOwnProperty.call(result, 'trade')) {
         uiStore.setState({ trade: result.trade })
         if (result.trade) uiStore.setState({ panel: 'trade' })
         else if (uiStore.getState().panel === 'trade') uiStore.setState({ panel: '' })
       }
       return result
     } catch (err) {
-      this.toast(err instanceof Error ? err.message : '没做成')
+      if (token && sessionStore.getState().token === token) this.toast(err instanceof Error ? err.message : '没做成')
       throw err
     }
   }

@@ -8,6 +8,18 @@ export type ExpeditionObjective = {
   text: string
   current: number
   need: number
+  mapId?: string
+  nodeId?: string
+  nodeKind?: string
+  monsterId?: string
+  npcId?: string
+  itemId?: string
+  petId?: string
+}
+
+export type ExpeditionUnavailablePet = {
+  petId: string
+  reason: string
 }
 
 export type ExpeditionChoice = {
@@ -66,6 +78,9 @@ export type ExpeditionView = {
   needExplore?: boolean
   requiredSpecialties?: string[]
   scout?: ExpeditionScout
+  usablePetIds?: string[]
+  unavailablePets?: ExpeditionUnavailablePet[]
+  scoutBlock?: string
   choices?: ExpeditionChoice[]
   objectives?: ExpeditionObjective[]
   reward?: ExpeditionReward
@@ -84,6 +99,9 @@ export type ExpeditionOffer = {
   needExplore?: boolean
   requiredSpecialties?: string[]
   scout?: ExpeditionScout
+  usablePetIds?: string[]
+  unavailablePets?: ExpeditionUnavailablePet[]
+  scoutBlock?: string
 }
 
 export type ExpeditionList = {

@@ -255,6 +255,33 @@ describe('助手远征侦察', () => {
     expect(screen.getByText(/采集型灵兽/)).toBeTruthy()
   })
 
+  it('服务器给出可用灵兽时按该名单筛选，不再只靠本地探索规则', async () => {
+    seedAssistant()
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/news') return json({ news: [] })
+      if (path === '/api/expeditions') {
+        return json({
+          active: [{
+            id: 'exp-1',
+            templateId: 'exp_lost_voyage',
+            name: '云海失航',
+            status: 'preparing',
+            statusName: '准备中',
+            revision: 1,
+            requiredSpecialties: ['explore'],
+            usablePetIds: ['pet-cat'],
+            scoutBlock: 'none',
+          }],
+        })
+      }
+      return json({})
+    }))
+    render(<AssistantView />)
+    expect(await screen.findByText('云海失航')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '森林猫' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '火狐' })).toBeNull()
+  })
+
   it('合格灵兽都在忙、或派遣名额已满时分别说明原因', async () => {
     seedAssistant({
       pets: [

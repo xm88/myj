@@ -1,7 +1,7 @@
 [
   {
     "id": "exp_lost_voyage",
-    "version": 1,
+    "version": 2,
     "name": "云海失航",
     "kind": "scout",
     "giver": "npc_dispatch",
@@ -12,6 +12,7 @@
     "scout": {
       "durationMs": 60000,
       "needExplore": true,
+      "requiredSpecialties": ["explore"],
       "clueItemId": "map_fragment",
       "clueCount": 1
     },
@@ -31,6 +32,7 @@
           {
             "key": "gather_herb",
             "type": "gather",
+            "mapId": "wild_greenleaf",
             "nodeKind": "herb",
             "count": 1,
             "text": "在林间采集一处药草，核对航线残页"
@@ -52,6 +54,7 @@
           {
             "key": "gather_wood",
             "type": "gather",
+            "mapId": "wild_greenleaf",
             "nodeKind": "wood",
             "count": 1,
             "text": "收集浮木，为旅人搭一条回路"

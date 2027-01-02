@@ -375,9 +375,109 @@ func (a *App) petCanScout(pet, tpl M) bool {
 	return false
 }
 
-func (a *App) expeditionView(row M) M {
+func expeditionScoutView(tpl M) M {
+	scout := obj(tpl["scout"])
+	specs := scoutSpecialties(tpl)
+	needExplore := truth(scout["needExplore"])
+	for _, spec := range specs {
+		if spec == "explore" {
+			needExplore = true
+			break
+		}
+	}
+	return M{
+		"durationMs":          scout["durationMs"],
+		"needExplore":         needExplore,
+		"requiredSpecialties": specs,
+		"clueItemId":          scout["clueItemId"],
+		"clueCount":           number(scout["clueCount"], 1),
+	}
+}
+
+func attachExpeditionScoutContract(view, tpl M) {
+	if tpl == nil {
+		view["requiredSpecialties"] = []string{}
+		view["needExplore"] = false
+		view["scout"] = M{"requiredSpecialties": []string{}}
+		return
+	}
+	scout := expeditionScoutView(tpl)
+	view["scout"] = scout
+	view["requiredSpecialties"] = scout["requiredSpecialties"]
+	view["needExplore"] = scout["needExplore"]
+}
+
+func expeditionChoiceName(tpl M, choiceID string) string {
+	if tpl == nil || choiceID == "" {
+		return ""
+	}
+	for _, c := range objects(tpl["choices"]) {
+		if str(c["id"]) == choiceID {
+			return str(c["name"])
+		}
+	}
+	return ""
+}
+
+func expeditionObjectiveView(g M) M {
+	return M{
+		"key": g["objective_key"], "stage": g["stage"], "type": g["type"], "target": g["target"],
+		"text": g["text"], "current": g["current"], "need": g["need"],
+		"mapId": g["map_id"], "nodeId": g["node_id"], "nodeKind": g["node_kind"],
+		"monsterId": g["monster_id"], "npcId": g["npc_id"], "itemId": g["item_id"], "petId": g["pet_id"],
+	}
+}
+
+// expeditionScoutEligibility 由服务器判定可派出的灵兽和不可用原因，避免电脑和手机各自维护资格规则。
+func (a *App) expeditionScoutEligibility(playerID string, tpl M) (usable []string, unavailable []M, block string) {
+	usable, unavailable = []string{}, []M{}
+	pets := a.rows("SELECT * FROM player_pets WHERE player_id=? ORDER BY created_at", playerID)
+	slotsFull := len(a.jobs(playerID)) >= 3
+	qualified, idleQualified := 0, 0
+	for _, pet := range pets {
+		id := str(pet["id"])
+		reason := ""
+		if !a.petCanScout(pet, tpl) {
+			reason = "specialty"
+		} else {
+			qualified++
+			if a.busy(id) {
+				reason = "busy"
+			} else {
+				idleQualified++
+				if slotsFull {
+					reason = "slots-full"
+				}
+			}
+		}
+		if reason == "" {
+			usable = append(usable, id)
+			continue
+		}
+		unavailable = append(unavailable, M{"petId": id, "reason": reason})
+	}
+	block = "none"
+	if qualified == 0 {
+		block = "no-qualified"
+	} else if slotsFull {
+		block = "slots-full"
+	} else if idleQualified == 0 {
+		block = "busy"
+	}
+	return usable, unavailable, block
+}
+
+func (a *App) attachScoutEligibility(view M, playerID string, tpl M) {
+	usable, unavailable, block := a.expeditionScoutEligibility(playerID, tpl)
+	view["usablePetIds"] = usable
+	view["unavailablePets"] = unavailable
+	view["scoutBlock"] = block
+}
+
+func (a *App) expeditionView(playerID string, row M) M {
 	tpl := a.expeditionTemplate(row)
 	status := str(row["status"])
+	choiceID := str(row["choice_id"])
 	view := M{
 		"id":              row["id"],
 		"templateId":      row["template_id"],
@@ -389,7 +489,8 @@ func (a *App) expeditionView(row M) M {
 		"status":          status,
 		"statusName":      expeditionStatusName[status],
 		"stage":           row["stage"],
-		"choiceId":        row["choice_id"],
+		"choiceId":        choiceID,
+		"choiceName":      "",
 		"revision":        row["revision"],
 		"weatherId":       row["weather_id"],
 		"period":          row["period"],
@@ -402,6 +503,11 @@ func (a *App) expeditionView(row M) M {
 		view["giverId"], view["turninId"] = tpl["giver"], tpl["turnin"]
 		view["minLevel"], view["mapId"] = tpl["minLevel"], tpl["mapId"]
 		view["kind"] = tpl["kind"]
+		view["choiceName"] = expeditionChoiceName(tpl, choiceID)
+		attachExpeditionScoutContract(view, tpl)
+		if status == expPreparing {
+			a.attachScoutEligibility(view, playerID, tpl)
+		}
 		if status == expClue {
 			choices := []M{}
 			for _, c := range objects(tpl["choices"]) {
@@ -415,10 +521,7 @@ func (a *App) expeditionView(row M) M {
 	}
 	objectives := []M{}
 	for _, g := range a.expeditionObjectives(str(row["id"])) {
-		objectives = append(objectives, M{
-			"key": g["objective_key"], "stage": g["stage"], "type": g["type"], "target": g["target"],
-			"text": g["text"], "current": g["current"], "need": g["need"],
-		})
+		objectives = append(objectives, expeditionObjectiveView(g))
 	}
 	view["objectives"] = objectives
 	if job := a.linkedDispatch(str(row["id"])); job != nil {
@@ -438,14 +541,17 @@ func (a *App) listExpeditions(playerID string) M {
 	available, active, history := []M{}, []M{}, []M{}
 	for _, tpl := range objects(a.data["expeditions"]) {
 		if a.canAcceptExpedition(p, tpl) {
-			available = append(available, M{
+			offer := M{
 				"templateId": tpl["id"], "name": tpl["name"], "desc": tpl["desc"], "kind": tpl["kind"],
 				"minLevel": tpl["minLevel"], "giverId": tpl["giver"], "mapId": tpl["mapId"],
-			})
+			}
+			attachExpeditionScoutContract(offer, tpl)
+			a.attachScoutEligibility(offer, playerID, tpl)
+			available = append(available, offer)
 		}
 	}
 	for _, row := range a.rows("SELECT * FROM expeditions WHERE player_id=? ORDER BY created_at DESC", playerID) {
-		view := a.expeditionView(row)
+		view := a.expeditionView(playerID, row)
 		if expeditionActive(str(row["status"])) {
 			active = append(active, view)
 		} else {
@@ -456,7 +562,7 @@ func (a *App) listExpeditions(playerID string) M {
 }
 
 func (a *App) expeditionDetail(playerID, expID string) M {
-	return a.expeditionView(a.requireExpedition(playerID, expID))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, expID))
 }
 
 // acceptExpedition 创建远征实例并进入准备中。同一模板同时只能有一条未结束记录。
@@ -476,7 +582,7 @@ func (a *App) acceptExpedition(playerID, templateID string) M {
 	a.recordExpeditionEvent(id, playerID, "accept", M{"templateId": templateID, "templateVersion": number(tpl["version"], 1), "rewardId": reward["id"], "rewardVersion": number(reward["version"], 1)})
 	a.toast(playerID, "接下了远征「"+str(tpl["name"])+"」")
 	a.notify(playerID)
-	return a.expeditionView(a.requireExpedition(playerID, id))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, id))
 }
 
 // dispatchExpedition 在准备中派出探索灵兽；侦察结束后再次提交则领取线索。
@@ -513,7 +619,7 @@ func (a *App) dispatchExpedition(playerID, expID, petID string, rev float64, col
 	a.emit(playerID, M{"type": "dispatch_start"})
 	a.toast(playerID, str(a.def("pets", str(owned["template_id"]))["name"])+"出发侦察了")
 	a.notify(playerID)
-	return a.expeditionView(a.requireExpedition(playerID, expID))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, expID))
 }
 
 // collectExpeditionClue 确认侦察结束，按配置发放线索，并把派遣标成已领取。
@@ -537,7 +643,7 @@ func (a *App) collectExpeditionClue(playerID string, row, tpl M) M {
 	a.emit(playerID, M{"type": "dispatch_claim"})
 	a.toast(playerID, "侦察回来了，拿到了航线线索")
 	a.notify(playerID)
-	return a.expeditionView(a.requireExpedition(playerID, str(row["id"])))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, str(row["id"])))
 }
 
 // chooseExpedition 在线索后选择路径，探索完成后确认返回旅团。
@@ -566,7 +672,7 @@ func (a *App) chooseExpedition(playerID, expID, choiceID string, rev float64) M 
 		fail("现在不能做这个选择")
 	}
 	a.notify(playerID)
-	return a.expeditionView(a.requireExpedition(playerID, expID))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, expID))
 }
 
 // claimExpedition 在可交付时发放一次奖励。领取记录和状态在同一事务里更新。
@@ -596,7 +702,7 @@ func (a *App) claimExpedition(playerID, expID string, rev float64) M {
 	}
 	a.toast(playerID, fmt.Sprintf("完成了远征「%s」", str(tpl["name"])))
 	a.notify(playerID)
-	return a.expeditionView(a.requireExpedition(playerID, expID))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, expID))
 }
 
 // abandonExpedition 放弃未领取的远征，并取消仍在进行的侦察派遣。
@@ -613,5 +719,5 @@ func (a *App) abandonExpedition(playerID, expID string, rev float64) M {
 	a.bumpExpedition(row, expAbandoned, expAbandoned, str(row["choice_id"]))
 	a.toast(playerID, "已放弃这次远征")
 	a.notify(playerID)
-	return a.expeditionView(a.requireExpedition(playerID, expID))
+	return a.expeditionView(playerID, a.requireExpedition(playerID, expID))
 }

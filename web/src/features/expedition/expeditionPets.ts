@@ -79,6 +79,17 @@ export function idleQualifiedPets(pets: PetRow[], catalog: PetCatalogEntry[] | u
   return qualifiedPets(pets, catalog, specialties).filter((pet) => !pet.busy)
 }
 
+export function idlePetsFromServer(pets: PetRow[], usablePetIds: string[] | undefined): PetRow[] | null {
+  if (!Array.isArray(usablePetIds)) return null
+  const allow = new Set(usablePetIds)
+  return pets.filter((pet) => Boolean(pet.id) && allow.has(String(pet.id)))
+}
+
+export function scoutBlockFromServer(block: string | undefined): ScoutBlockReason | null {
+  if (block === 'none' || block === 'no-qualified' || block === 'busy' || block === 'slots-full') return block
+  return null
+}
+
 export function runningDispatchCount(
   ordinaryJobs: { id?: string }[] | undefined,
   expeditions: ExpeditionView[] | undefined,

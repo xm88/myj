@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   beginnerScoutGuide,
+  idlePetsFromServer,
   idleQualifiedPets,
   requiredSpecialtiesOf,
+  scoutBlockFromServer,
   scoutBlockReason,
 } from './expeditionPets'
 
@@ -26,6 +28,13 @@ describe('远征灵兽筛选', () => {
     expect(requiredSpecialtiesOf({ requiredSpecialties: ['gather'] } as never)).toEqual(['gather'])
     expect(idleQualifiedPets([fox, cat, dog], catalog, ['gather']).map((pet) => pet.name)).toEqual(['森林猫'])
     expect(idleQualifiedPets([fox, cat, dog], catalog, ['escort']).map((pet) => pet.name)).toEqual(['狗骑士'])
+  })
+
+  it('服务器给出可用灵兽和阻塞原因时优先使用这些字段', () => {
+    expect(idlePetsFromServer([fox, cat], ['pet-fox'])?.map((pet) => pet.name)).toEqual(['火狐'])
+    expect(idlePetsFromServer([fox, cat], undefined)).toBeNull()
+    expect(scoutBlockFromServer('busy')).toBe('busy')
+    expect(scoutBlockFromServer('specialty')).toBeNull()
   })
 
   it('区分没有合格灵兽、灵兽忙碌和名额已满', () => {

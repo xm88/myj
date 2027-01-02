@@ -152,7 +152,8 @@ func (a *App) startDispatch(id, pet, node, duration string) {
 // claimDispatch 确认派遣已结束且未领取，按专长、天气和等级计算奖励并只发放一次。
 func (a *App) claimDispatch(id, job string) {
 	r := a.one("SELECT * FROM pet_dispatch WHERE id=? AND player_id=?", job, id)
-	check(str(r["status"]) == "running", "没有这次派遣")
+	check(r != nil && str(r["status"]) == "running", "没有这次派遣")
+	check(!a.isExpeditionDispatch(job), "这是远征侦察，请在远征里领取线索")
 	check(now() >= num(r["ends_at"]), "还没回来")
 	p := a.one("SELECT * FROM player_pets WHERE id=?", r["player_pet_id"])
 	n, d := a.def("dispatchNodes", str(r["node_id"])), a.def("durations", str(r["duration_id"]))

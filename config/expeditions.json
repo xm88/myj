@@ -1,0 +1,85 @@
+[
+  {
+    "id": "exp_lost_voyage",
+    "version": 1,
+    "name": "云海失航",
+    "kind": "scout",
+    "giver": "npc_dispatch",
+    "turnin": "npc_dispatch",
+    "minLevel": 1,
+    "mapId": "wild_greenleaf",
+    "desc": "莎雅收到一艘失踪航船的残讯。先派探索型灵兽侦察，再沿现有航路找回线索。低等级旅人也可以接。",
+    "scout": {
+      "durationMs": 60000,
+      "needExplore": true,
+      "clueItemId": "map_fragment",
+      "clueCount": 1
+    },
+    "choices": [
+      {
+        "id": "wreck",
+        "name": "调查船骸",
+        "encounterId": "enc_lost_wreck",
+        "objectives": [
+          {
+            "key": "enter_greenleaf",
+            "type": "enter",
+            "mapId": "wild_greenleaf",
+            "count": 1,
+            "text": "前往翠叶森林寻找船骸痕迹"
+          },
+          {
+            "key": "gather_herb",
+            "type": "gather",
+            "nodeKind": "herb",
+            "count": 1,
+            "text": "在林间采集一处药草，核对航线残页"
+          }
+        ]
+      },
+      {
+        "id": "rescue",
+        "name": "解救旅人",
+        "encounterId": "enc_lost_rescue",
+        "objectives": [
+          {
+            "key": "enter_greenleaf",
+            "type": "enter",
+            "mapId": "wild_greenleaf",
+            "count": 1,
+            "text": "前往翠叶森林寻找失散旅人"
+          },
+          {
+            "key": "gather_wood",
+            "type": "gather",
+            "nodeKind": "wood",
+            "count": 1,
+            "text": "收集浮木，为旅人搭一条回路"
+          }
+        ]
+      },
+      {
+        "id": "beast",
+        "name": "挑战异兽",
+        "encounterId": "enc_lost_beast",
+        "objectives": [
+          {
+            "key": "enter_greenleaf",
+            "type": "enter",
+            "mapId": "wild_greenleaf",
+            "count": 1,
+            "text": "前往翠叶森林追查异兽足迹"
+          },
+          {
+            "key": "kill_slime",
+            "type": "kill",
+            "monsterId": "slime",
+            "count": 2,
+            "text": "击败两只拦路的史莱姆"
+          }
+        ]
+      }
+    ],
+    "rewardId": "reward_lost_voyage"
+  }
+]

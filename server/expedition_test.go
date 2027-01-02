@@ -8,7 +8,7 @@ import (
 )
 
 func expeditionTables(a *App) []string {
-	want := []string{"expeditions", "expedition_objectives", "expedition_dispatch_links", "expedition_events", "expedition_claims"}
+	want := []string{"expeditions", "expedition_objectives", "expedition_dispatch_links", "expedition_events", "expedition_claims", "expedition_scout_rewards", "expedition_config_seen"}
 	have := map[string]bool{}
 	for _, r := range a.rows("SELECT name FROM sqlite_master WHERE type='table'") {
 		have[str(r["name"])] = true

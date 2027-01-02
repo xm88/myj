@@ -5,14 +5,15 @@ package main
 import "fmt"
 
 const (
-	expPreparing   = "preparing"
-	expScouting    = "scouting"
-	expClue        = "clue"
-	expAdventuring = "adventuring"
-	expExplored    = "explored"
-	expReady       = "ready"
-	expClaimed     = "claimed"
-	expAbandoned   = "abandoned"
+	expPreparing     = "preparing"
+	expScouting      = "scouting"
+	expClue          = "clue"
+	expAdventuring   = "adventuring"
+	expExplored      = "explored"
+	expReady         = "ready"
+	expClaimed       = "claimed"
+	expAbandoned     = "abandoned"
+	scoutStagePetExp = 16
 )
 
 var expeditionStatusName = map[string]string{
@@ -97,6 +98,23 @@ func (a *App) migrateExpeditions() {
 	  created_at INTEGER NOT NULL
 	)`)
 	a.run(`CREATE INDEX IF NOT EXISTS idx_expedition_claims_player ON expedition_claims(player_id, created_at)`)
+	a.run(`CREATE TABLE IF NOT EXISTS expedition_scout_rewards (
+	  player_id TEXT NOT NULL,
+	  template_id TEXT NOT NULL,
+	  expedition_id TEXT NOT NULL,
+	  clue_item_id TEXT NOT NULL DEFAULT '',
+	  clue_count INTEGER NOT NULL DEFAULT 0,
+	  pet_exp INTEGER NOT NULL DEFAULT 0,
+	  created_at INTEGER NOT NULL,
+	  PRIMARY KEY (player_id, template_id)
+	)`)
+	a.run(`CREATE TABLE IF NOT EXISTS expedition_config_seen (
+	  kind TEXT NOT NULL,
+	  id TEXT NOT NULL,
+	  version INTEGER NOT NULL,
+	  hash TEXT NOT NULL,
+	  PRIMARY KEY (kind, id)
+	)`)
 	a.ensureColumns("expeditions", []struct{ name, ddl string }{
 		{"template_snapshot", "TEXT NOT NULL DEFAULT ''"},
 		{"reward_id", "TEXT NOT NULL DEFAULT ''"},
@@ -113,6 +131,8 @@ func (a *App) migrateExpeditions() {
 		{"pet_id", "TEXT NOT NULL DEFAULT ''"},
 	})
 	a.backfillExpeditionBindings()
+	a.backfillScoutStageRewards()
+	a.rememberExpeditionConfig()
 }
 
 func expeditionActive(status string) bool {
@@ -237,6 +257,51 @@ func (a *App) bindExpeditionSnapshots(row M) {
 		js(clone(tpl)), rewardID, rewardVersion, rewardSnap, row["id"])
 }
 
+func petDefHasSpecialty(def M, spec string) bool {
+	if spec == "" || def == nil {
+		return false
+	}
+	if num(obj(def["dispatch"])[spec]) > 0 {
+		return true
+	}
+	work := str(def["work"])
+	switch spec {
+	case "explore":
+		return work == "探索" || work == "雷暴探索" || work == "夜间探索" || work == "高地探索" || work == "迷雾探索" || work == "遗迹探索"
+	case "herb", "gather":
+		return work == "采药"
+	case "fish":
+		return work == "钓鱼"
+	case "ore", "mine":
+		return work == "挖矿" || work == "熔岩矿"
+	case "escort":
+		return work == "护送"
+	case "wood", "collect":
+		return work == "收集" || work == "搬运"
+	}
+	return false
+}
+
+func (a *App) scoutStageRewardPaid(playerID, templateID string) bool {
+	return a.one("SELECT player_id FROM expedition_scout_rewards WHERE player_id=? AND template_id=?", playerID, templateID) != nil
+}
+
+func (a *App) recordScoutStageReward(playerID, templateID, expID, clueID string, clueCount, petExp float64) {
+	a.run(`INSERT OR IGNORE INTO expedition_scout_rewards(player_id,template_id,expedition_id,clue_item_id,clue_count,pet_exp,created_at)
+	  VALUES(?,?,?,?,?,?,?)`, playerID, templateID, expID, clueID, int(clueCount), int(petExp), now())
+}
+
+// backfillScoutStageRewards 把旧档里已经领过的侦察阶段奖励记进账本，避免升级后放弃重接再刷一次。
+func (a *App) backfillScoutStageRewards() {
+	for _, row := range a.rows(`SELECT e.player_id, e.template_id, e.id AS expedition_id, ev.created_at
+	  FROM expedition_events ev
+	  JOIN expeditions e ON e.id=ev.expedition_id
+	  WHERE ev.event_key='scout_collect'
+	  ORDER BY ev.created_at`) {
+		a.recordScoutStageReward(str(row["player_id"]), str(row["template_id"]), str(row["expedition_id"]), "", 0, scoutStagePetExp)
+	}
+}
+
 func (a *App) backfillExpeditionBindings() {
 	for _, row := range a.rows("SELECT * FROM expeditions") {
 		a.bindExpeditionSnapshots(row)
@@ -316,28 +381,7 @@ func (a *App) expeditionChoice(tpl M, choiceID string) M {
 }
 
 func petHasSpecialty(def M, spec string) bool {
-	if spec == "" || def == nil {
-		return false
-	}
-	if num(obj(def["dispatch"])[spec]) > 0 {
-		return true
-	}
-	work := str(def["work"])
-	switch spec {
-	case "explore":
-		return work == "探索" || work == "雷暴探索" || work == "夜间探索" || work == "高地探索" || work == "迷雾探索" || work == "遗迹探索"
-	case "herb", "gather":
-		return work == "采药"
-	case "fish":
-		return work == "钓鱼"
-	case "ore", "mine":
-		return work == "挖矿" || work == "熔岩矿"
-	case "escort":
-		return work == "护送"
-	case "wood", "collect":
-		return work == "收集" || work == "搬运"
-	}
-	return false
+	return petDefHasSpecialty(def, spec)
 }
 
 func scoutSpecialties(tpl M) []string {
@@ -633,15 +677,23 @@ func (a *App) collectExpeditionClue(playerID string, row, tpl M) M {
 	result := M{"clueItemId": clueID, "count": clueCount, "expeditionId": row["id"]}
 	check(a.run("UPDATE pet_dispatch SET status='claimed',result=? WHERE id=? AND status='running'", js(result), job["id"]) == 1, "已经领过了")
 	check(a.recordExpeditionEvent(str(row["id"]), playerID, "scout_collect", result), "线索已经领过了")
-	if clueID != "" && clueCount > 0 {
-		a.addItem(playerID, clueID, clueCount, nil, "bag")
-	}
-	if pet := a.one("SELECT * FROM player_pets WHERE id=?", job["player_pet_id"]); pet != nil {
-		a.petExp(str(pet["id"]), 16)
+	paid := a.scoutStageRewardPaid(playerID, str(row["template_id"]))
+	if !paid {
+		if clueID != "" && clueCount > 0 {
+			a.addItem(playerID, clueID, clueCount, nil, "bag")
+		}
+		if pet := a.one("SELECT * FROM player_pets WHERE id=?", job["player_pet_id"]); pet != nil {
+			a.petExp(str(pet["id"]), scoutStagePetExp)
+		}
+		a.recordScoutStageReward(playerID, str(row["template_id"]), str(row["id"]), clueID, clueCount, scoutStagePetExp)
 	}
 	a.bumpExpedition(row, expClue, expClue, str(row["choice_id"]))
 	a.emit(playerID, M{"type": "dispatch_claim"})
-	a.toast(playerID, "侦察回来了，拿到了航线线索")
+	if paid {
+		a.toast(playerID, "侦察回来了。这条远征的阶段奖励已经领过")
+	} else {
+		a.toast(playerID, "侦察回来了，拿到了航线线索")
+	}
 	a.notify(playerID)
 	return a.expeditionView(playerID, a.requireExpedition(playerID, str(row["id"])))
 }

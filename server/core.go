@@ -418,6 +418,13 @@ func loadConfig(root string) M {
 		must(json.Unmarshal(b, &v))
 		data["expeditionRewards"] = v
 	}
+	{
+		b, e := os.ReadFile(filepath.Join(root, "config", "expedition_fingerprints.json"))
+		must(e)
+		var v M
+		must(json.Unmarshal(b, &v))
+		data["expeditionFingerprints"] = v
+	}
 	b, e := os.ReadFile(filepath.Join(root, "config", "world.json"))
 	must(e)
 	var world M
@@ -583,6 +590,7 @@ func validateConfig(data M) {
 			}
 		}
 	}
+	validateExpeditionConfig(data)
 }
 
 // loadSecret 读取 JWT 签名密钥。生产环境拒绝空值和开发默认值，避免公网沿用仓库里的占位符。

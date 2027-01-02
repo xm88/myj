@@ -100,7 +100,7 @@ func TestLostVoyageNewAcceptBindsGreenleafGather(t *testing.T) {
 	token, id := newGuest(t, a)
 	fox := giveExplorePet(t, a, id)
 	exp := playLostVoyageToAdventuring(t, a, token, fox, "wreck")
-	if num(exp["templateVersion"]) != 2 {
+	if num(exp["templateVersion"]) != 3 {
 		t.Fatalf("new lost voyage version: %v", exp["templateVersion"])
 	}
 	row := a.one("SELECT map_id,node_kind,target FROM expedition_objectives WHERE expedition_id=? AND objective_key=?", exp["id"], "gather_herb")
@@ -130,7 +130,7 @@ func TestLostVoyageOldSnapshotKeepsNodeKindGather(t *testing.T) {
 	tpl["version"] = 1.
 	bindLostVoyageGatherMaps(tpl, "")
 	exp := playLostVoyageToAdventuring(t, a, token, fox, "wreck")
-	tpl["version"] = 2.
+	tpl["version"] = 3.
 	bindLostVoyageGatherMaps(tpl, "wild_greenleaf")
 	if num(exp["templateVersion"]) != 1 {
 		t.Fatalf("old snapshot version: %v", exp["templateVersion"])
@@ -203,7 +203,7 @@ func TestAcceptedExpeditionKeepsTemplateAndRewardVersion(t *testing.T) {
 	token, id := newGuest(t, a)
 	fox := giveExplorePet(t, a, id)
 	exp := acceptLostVoyage(t, a, token)
-	if num(exp["templateVersion"]) != 2 || num(exp["rewardVersion"]) != 1 || str(exp["rewardId"]) != "reward_lost_voyage" {
+	if num(exp["templateVersion"]) != 3 || num(exp["rewardVersion"]) != 1 || str(exp["rewardId"]) != "reward_lost_voyage" {
 		t.Fatalf("accept versions: %v", exp)
 	}
 
@@ -217,7 +217,7 @@ func TestAcceptedExpeditionKeepsTemplateAndRewardVersion(t *testing.T) {
 	reward["exp"] = 1.
 
 	detail := okRequest(t, a, "/api/expeditions/"+str(exp["id"]), token, nil)
-	if str(detail["name"]) != "云海失航" || num(detail["templateVersion"]) != 2 || num(obj(detail["reward"])["gold"]) != 25 {
+	if str(detail["name"]) != "云海失航" || num(detail["templateVersion"]) != 3 || num(obj(detail["reward"])["gold"]) != 25 {
 		t.Fatalf("accepted expedition followed live config: %v", detail)
 	}
 
@@ -266,7 +266,7 @@ func TestExpeditionVersionBindingSurvivesRestart(t *testing.T) {
 	token, id := newGuest(t, a)
 	exp := acceptLostVoyage(t, a, token)
 	row := a.one("SELECT template_snapshot,reward_snapshot,template_version,reward_version FROM expeditions WHERE id=?", exp["id"])
-	if str(row["template_snapshot"]) == "" || str(row["reward_snapshot"]) == "" || num(row["template_version"]) != 2 || num(row["reward_version"]) != 1 {
+	if str(row["template_snapshot"]) == "" || str(row["reward_snapshot"]) == "" || num(row["template_version"]) != 3 || num(row["reward_version"]) != 1 {
 		t.Fatalf("accept snapshot missing: %v", row)
 	}
 	a.db.Close()

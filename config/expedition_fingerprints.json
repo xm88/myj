@@ -1,0 +1,14 @@
+{
+  "expeditions": {
+    "exp_lost_voyage": {
+      "version": 3,
+      "hash": "68924aa5b159f83a96d17b3961d15aff6ae7286393d96505a3c6f03149363f6c"
+    }
+  },
+  "rewards": {
+    "reward_lost_voyage": {
+      "version": 1,
+      "hash": "7a1ecfccc9bfdd51954bc6b110b2b982cd36caa4dfddf401c418e3702f26714b"
+    }
+  }
+}

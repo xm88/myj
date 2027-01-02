@@ -4,8 +4,10 @@ import { useMemo, useState } from 'react'
 import type { PetRow } from '../../core/protocol'
 import { progressWidth } from '../assistant/dispatchProgress'
 import {
+  idlePetsFromServer,
   idleQualifiedPets,
   requiredSpecialtiesOf,
+  scoutBlockFromServer,
   scoutBlockReason,
   scoutBlockText,
   scoutNeedText,
@@ -129,11 +131,12 @@ function PhoneExpeditionCard({
   onCollect: () => void
 }) {
   const specialties = requiredSpecialtiesOf(expedition)
-  const idle = useMemo(
-    () => idleQualifiedPets(pets, catalog, specialties),
-    [pets, catalog, specialties],
-  )
-  const block = scoutBlockReason({ pets, catalog, specialties, ordinaryJobs, expeditions })
+  const idle = useMemo(() => {
+    const fromServer = idlePetsFromServer(pets, expedition.usablePetIds)
+    return fromServer ?? idleQualifiedPets(pets, catalog, specialties)
+  }, [pets, catalog, specialties, expedition.usablePetIds])
+  const block = scoutBlockFromServer(expedition.scoutBlock)
+    ?? scoutBlockReason({ pets, catalog, specialties, ordinaryJobs, expeditions })
   const scout = expedition.dispatch
   const scoutPet = pets.find((pet) => pet.id === scout?.petId)
   const scoutReady = Boolean(expedition.scoutReady || scout?.ready || (scout && clock >= scout.endsAt))

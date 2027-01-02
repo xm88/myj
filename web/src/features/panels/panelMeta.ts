@@ -4,6 +4,7 @@ export const PANEL_TITLES: Record<string, string> = {
   bag: '道具',
   pets: '召唤兽与宠物',
   dispatch: '派遣',
+  expedition: '远征',
   craft: '制造',
   market: '跳市',
   guild: '公会',
@@ -94,6 +95,7 @@ export const PANEL_KICKERS: Record<string, string> = {
   stall: '买家支付标价，旅税从卖家手里扣。招牌和架子不改税',
   trade: '两边锁定之后才能确认',
   album: '旅迹、异兽、灵兽，还有踏过的地方',
+  expedition: '先接委托，再按服务器进度选路、探索和交付',
 }
 
 export const FUNC_PANELS = [
@@ -102,6 +104,7 @@ export const FUNC_PANELS = [
   ['bag', '道具'],
   ['pets', '灵兽'],
   ['dispatch', '派遣'],
+  ['expedition', '远征'],
   ['craft', '制造'],
   ['market', '跳市'],
   ['shop', '商店'],

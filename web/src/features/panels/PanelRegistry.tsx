@@ -12,6 +12,7 @@ import { LazyPanel, PanelBodyShell } from './PanelLoadGate'
 const loadAlbum = () => import('./AlbumPanel')
 const loadCraft = () => import('./CraftPanel')
 const loadDispatch = () => import('./DispatchPanel')
+const loadExpedition = () => import('../expedition/ExpeditionBoard')
 const loadDungeon = () => import('./DungeonPanel')
 const loadDye = () => import('./DyePanel')
 const loadGuild = () => import('./GuildPanel')
@@ -38,6 +39,7 @@ const PANEL_LOADERS = [
   loadAlbum,
   loadCraft,
   loadDispatch,
+  loadExpedition,
   loadDungeon,
   loadDye,
   loadGuild,
@@ -101,7 +103,7 @@ export const PanelRegistry = memo(function PanelRegistry() {
   if (!panel) return null
   const title = PANEL_TITLES[panel] ?? '窗口'
   const kicker = PANEL_KICKERS[panel] ?? ''
-  const wide = panel === 'travel' || panel === 'album' || panel === 'merit'
+  const wide = panel === 'travel' || panel === 'album' || panel === 'merit' || panel === 'expedition'
 
   return (
     <PanelBodyShell panel={panel} title={title}>
@@ -248,6 +250,7 @@ function PanelWindow({
           {panel === 'bag' ? <LazyPanel load={loadInventory} name="InventoryPanel" /> : null}
           {panel === 'pets' ? <LazyPanel load={loadPet} name="PetPanel" /> : null}
           {panel === 'dispatch' ? <LazyPanel load={loadDispatch} name="DispatchPanel" /> : null}
+          {panel === 'expedition' ? <LazyPanel load={loadExpedition} name="ExpeditionBoard" /> : null}
           {panel === 'craft' ? <LazyPanel load={loadCraft} name="CraftPanel" /> : null}
           {panel === 'market' ? <LazyPanel load={loadMarket} name="MarketPanel" /> : null}
           {panel === 'guild' ? <LazyPanel load={loadGuild} name="GuildPanel" /> : null}

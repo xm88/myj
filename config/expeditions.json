@@ -1,7 +1,7 @@
 [
   {
     "id": "exp_lost_voyage",
-    "version": 2,
+    "version": 3,
     "name": "云海失航",
     "kind": "scout",
     "giver": "npc_dispatch",
@@ -76,6 +76,7 @@
           {
             "key": "kill_slime",
             "type": "kill",
+            "mapId": "wild_greenleaf",
             "monsterId": "slime",
             "count": 2,
             "text": "击败两只拦路的史莱姆"

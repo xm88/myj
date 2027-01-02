@@ -98,10 +98,6 @@ func applyExpeditionGoal(g, ev M) float64 {
 		if et == "talk" && npcID == str(ev["npcId"]) && expeditionFieldMatch(mapID, str(ev["mapId"])) {
 			return 1
 		}
-	default:
-		if typ == et {
-			return 1
-		}
 	}
 	return 0
 }

@@ -14,6 +14,7 @@
 | quests.json | 主线和支线 |
 | recipes.json | 制造和料理 |
 | world.json | 天气、派遣点、时长、词条、常数 |
-| expeditions.json | 远征委托模板。`version` 在接取时写入实例；目标可写 `mapId`、`nodeId`、`monsterId`、`npcId`。新接取的「云海失航」采集目标绑定翠叶森林；已接取实例继续使用接取时的快照 |
+| expeditions.json | 远征委托模板。`version` 在接取时写入实例；采集和击杀目标必须写 `mapId`，并可写 `nodeId`、`monsterId`、`npcId`。新接取的「云海失航」采集和击杀目标绑定翠叶森林；已接取实例继续使用接取时的快照 |
 | encounters.json | 远征事件定义 |
 | expedition_rewards.json | 远征交付奖励。`version` 在接取时写入实例 |
+| expedition_fingerprints.json | 远征模板和奖励的版本指纹。改任务条件或奖励时必须提升对应 `version` 并更新哈希；已接取实例不受影响 |

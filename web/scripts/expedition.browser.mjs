@@ -465,8 +465,8 @@ async function runFreshMappedGather(session, browser) {
   const seeded = await playToAdventuring(session, page, '调查船骸')
   await setLevel(session, page, seeded.token, seeded.playerId, 10)
   const before = await activeExpedition(page, seeded.token)
-  if (Number(before.templateVersion) !== 2) {
-    throw new Error('新接取的云海失航不是模板版本 2：' + JSON.stringify(before))
+  if (Number(before.templateVersion) !== 3) {
+    throw new Error('新接取的云海失航不是模板版本 3：' + JSON.stringify(before))
   }
   const identity = gatherIdentity(session, before.id, 'gather_herb')
   if (String(identity?.map_id || '') !== 'wild_greenleaf' || String(identity?.node_kind) !== 'herb') {

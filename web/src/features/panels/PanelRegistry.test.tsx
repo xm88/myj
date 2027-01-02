@@ -50,6 +50,13 @@ describe('功能面板', () => {
       }
       if (path === '/api/news') return json({ news: [] })
       if (String(path).startsWith('/api/chat')) return json({ messages: [] })
+      if (path === '/api/expeditions') {
+        return json({
+          available: [{ templateId: 'exp_lost_voyage', name: '云海失航', desc: '低等级旅人也可以接。', minLevel: 1, mapId: 'wild_greenleaf' }],
+          active: [],
+          history: [],
+        })
+      }
       return json({})
     }))
   })
@@ -85,5 +92,15 @@ describe('功能面板', () => {
     expect(await screen.findByRole('heading', { name: '伞铺' })).toBeTruthy()
     expect(await screen.findByText(/一天一次，人要站在星落镇北屋北边西头的伞架上/)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: '撑伞' }).length).toBeGreaterThan(0)
+  })
+
+  it('可以从功能栏打开远征面板，并看到云海失航', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByRole('button', { name: '青石' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '远征' }))
+    expect(await screen.findByRole('heading', { name: '远征' })).toBeTruthy()
+    expect(await screen.findByText('云海失航')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '接下' })).toBeTruthy()
   })
 })

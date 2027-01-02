@@ -135,6 +135,9 @@ func applyGoal(g, ev M) float64 {
 
 // emit 把玩法事件分发给活动任务，保存变化并提示可交付任务。
 func (a *App) emit(id string, ev M) {
+	if str(ev["eventId"]) == "" {
+		ev["eventId"] = uid()
+	}
 	changed, ready := false, false
 	for _, r := range a.rows("SELECT * FROM player_quests WHERE player_id=? AND status='active'", id) {
 		q := a.def("quests", str(r["quest_id"]))
@@ -237,7 +240,7 @@ func (a *App) rewardText(q M) string {
 func (a *App) dialog(id, npcID string) M {
 	npc := a.nearNPC(id, npcID)
 	a.noteDay(id, "hand")
-	a.emit(id, M{"type": "talk", "npcId": npcID})
+	a.emit(id, M{"type": "talk", "npcId": npcID, "mapId": npc["mapId"]})
 	p := a.player(id)
 	actions, turnins, accepts, pending := []M{}, []M{}, []M{}, []M{}
 	for _, q := range objects(a.data["quests"]) {

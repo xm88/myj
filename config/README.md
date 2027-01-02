@@ -14,6 +14,6 @@
 | quests.json | 主线和支线 |
 | recipes.json | 制造和料理 |
 | world.json | 天气、派遣点、时长、词条、常数 |
-| expeditions.json | 远征委托模板 |
+| expeditions.json | 远征委托模板。`version` 在接取时写入实例；目标可写 `mapId`、`nodeId`、`monsterId`、`npcId` |
 | encounters.json | 远征事件定义 |
-| expedition_rewards.json | 远征交付奖励 |
+| expedition_rewards.json | 远征交付奖励。`version` 在接取时写入实例 |

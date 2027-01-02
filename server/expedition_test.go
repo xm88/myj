@@ -230,12 +230,12 @@ func playLostVoyageToReady(t *testing.T, a *App, token, playerID, petID, choice 
 		a.emit(playerID, M{"type": "enter", "mapId": "wild_greenleaf"})
 		switch choice {
 		case "wreck":
-			a.emit(playerID, M{"type": "gather", "nodeKind": "herb"})
+			a.emit(playerID, M{"type": "gather", "nodeKind": "herb", "nodeId": "gl_herb_1", "mapId": "wild_greenleaf"})
 		case "rescue":
-			a.emit(playerID, M{"type": "gather", "nodeKind": "wood"})
+			a.emit(playerID, M{"type": "gather", "nodeKind": "wood", "nodeId": "gl_wood_1", "mapId": "wild_greenleaf"})
 		default:
-			a.emit(playerID, M{"type": "kill", "monsterId": "slime"})
-			a.emit(playerID, M{"type": "kill", "monsterId": "slime"})
+			a.emit(playerID, M{"type": "kill", "monsterId": "slime", "mapId": "wild_greenleaf"})
+			a.emit(playerID, M{"type": "kill", "monsterId": "slime", "mapId": "wild_greenleaf"})
 		}
 	})
 	explored := okRequest(t, a, "/api/expeditions/"+str(exp["id"]), token, nil)

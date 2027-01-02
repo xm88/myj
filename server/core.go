@@ -508,8 +508,24 @@ func validateConfig(data M) {
 		ref("monsters", e["monsterId"])
 	}
 	for _, r := range objects(data["expeditionRewards"]) {
+		if r["version"] != nil && num(r["version"]) < 1 {
+			panic(fmt.Errorf("expedition reward %s needs version", str(r["id"])))
+		}
 		for _, i := range objects(r["items"]) {
 			ref("items", i["itemId"])
+		}
+	}
+	nodeMaps := map[string]string{}
+	for _, m := range objects(data["maps"]) {
+		for _, n := range objects(m["nodes"]) {
+			nid := str(n["id"])
+			if nid == "" {
+				continue
+			}
+			if nodeMaps[nid] != "" {
+				panic(fmt.Errorf("duplicate map node ID: %s", nid))
+			}
+			nodeMaps[nid] = str(m["id"])
 		}
 	}
 	for _, exp := range objects(data["expeditions"]) {
@@ -517,10 +533,18 @@ func validateConfig(data M) {
 		ref("npcs", exp["turnin"])
 		ref("maps", exp["mapId"])
 		ref("expeditionRewards", exp["rewardId"])
+		if num(exp["version"]) < 1 {
+			panic(fmt.Errorf("expedition %s needs version", str(exp["id"])))
+		}
 		scout := obj(exp["scout"])
 		ref("items", scout["clueItemId"])
 		if num(scout["durationMs"]) <= 0 {
 			panic(fmt.Errorf("expedition %s needs scout duration", str(exp["id"])))
+		}
+		for _, spec := range arr(scout["requiredSpecialties"]) {
+			if str(spec) == "" {
+				panic(fmt.Errorf("expedition %s has empty scout specialty", str(exp["id"])))
+			}
 		}
 		choices := objects(exp["choices"])
 		if len(choices) == 0 {
@@ -544,7 +568,18 @@ func validateConfig(data M) {
 				}
 				ref("maps", g["mapId"])
 				ref("monsters", g["monsterId"])
+				ref("npcs", g["npcId"])
+				ref("pets", g["petId"])
 				ref("items", g["itemId"])
+				if nodeID := str(g["nodeId"]); nodeID != "" {
+					mapID := nodeMaps[nodeID]
+					if mapID == "" {
+						panic(fmt.Errorf("unknown map node reference: %s", nodeID))
+					}
+					if str(g["mapId"]) != "" && str(g["mapId"]) != mapID {
+						panic(fmt.Errorf("expedition %s node %s is not on map %s", str(exp["id"]), nodeID, str(g["mapId"])))
+					}
+				}
 			}
 		}
 	}

@@ -180,7 +180,7 @@ describe('电脑远征界面', () => {
     expect(screen.getByText('1级可接')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '接下' }))
     await waitFor(() => expect(posts[0]).toEqual({ path: '/api/expeditions/accept', body: { templateId: 'exp_lost_voyage' } }))
-    expect(await screen.findByText(/请在手机助手里派出探索灵兽侦察/)).toBeTruthy()
+    expect(await screen.findByText(/请在手机助手里派出符合要求的灵兽侦察/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: '调查船骸' })).toBeNull()
   })
 
@@ -343,6 +343,55 @@ describe('电脑远征界面', () => {
     })
     await user.click(screen.getByRole('button', { name: '领取奖励' }))
     expect((await screen.findByRole('alert')).textContent).toContain('还不能交付')
+  })
+
+  it('选路后即使服务器暂时不回分支列表，也显示刚才拿到的分支名', async () => {
+    current = listOf({
+      active: [voyage({
+        status: 'clue',
+        statusName: '线索已获得',
+        stage: 'clue',
+        revision: 3,
+        choices: [
+          { id: 'shore', name: '调查湖岸' },
+          { id: 'depth', name: '追查湖心' },
+        ],
+      })],
+    })
+    const view = render(<ExpeditionBoard />)
+    expect(await screen.findByRole('button', { name: '调查湖岸' })).toBeTruthy()
+    current = listOf({
+      active: [voyage({
+        status: 'adventuring',
+        statusName: '冒险中',
+        stage: 'adventuring',
+        choiceId: 'shore',
+        revision: 4,
+        objectives: [
+          { key: 'moon_dew', stage: 'adventuring', type: 'gather', target: 'ml_dew_1', text: '采集月光露', current: 0, need: 1 },
+        ],
+      })],
+    })
+    view.unmount()
+    render(<ExpeditionBoard />)
+    expect(await screen.findByText('当前航路：调查湖岸')).toBeTruthy()
+    expect(screen.queryByText('当前航路：shore')).toBeNull()
+  })
+
+  it('列表刷新失败时保留上次远征并允许重试', async () => {
+    render(<ExpeditionBoard />)
+    expect(await screen.findByText('云海失航')).toBeTruthy()
+    vi.stubGlobal('fetch', vi.fn(async (path: string) => {
+      if (path === '/api/profile') return json(profileStore.getState().profile)
+      if (path === '/api/expeditions') throw new Error('network down')
+      return json({})
+    }))
+    await act(async () => {
+      profileStore.setState({ profileEpoch: profileStore.getState().profileEpoch + 1 })
+    })
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText('云海失航')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '重试' })).toBeTruthy()
   })
 
   it('重连后会再向服务器核对远征', async () => {

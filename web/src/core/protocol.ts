@@ -110,32 +110,12 @@ export interface DispatchJob {
   endsAt: number
 }
 
-export interface ExpeditionDispatch {
-  id: string
-  petId?: string
-  status?: string
-  startedAt: number
-  endsAt: number
-  ready?: boolean
-}
-
-export interface ExpeditionView {
-  id: string
-  templateId?: string
-  name?: string
-  desc?: string
-  status?: string
-  statusName?: string
-  revision: number
-  dispatch?: ExpeditionDispatch
-  scoutReady?: boolean
-}
-
-export interface ExpeditionList {
-  available?: { templateId?: string; name?: string }[]
-  active?: ExpeditionView[]
-  history?: ExpeditionView[]
-}
+export type {
+  ExpeditionDispatch,
+  ExpeditionList,
+  ExpeditionOffer,
+  ExpeditionView,
+} from '../features/expedition/expeditionTypes'
 
 export interface Snapshot {
   type?: string
@@ -302,7 +282,7 @@ export interface GameConfig {
   npcs?: { id: string; name: string; title?: string; mapId: string; x: number; y: number; panels?: string[] }[]
   monsters?: { id: string; level?: number; tint?: string; role?: string }[]
   skills?: { id: string; name?: string; mp?: number; cooldown?: number; desc?: string }[]
-  pets?: { id: string; name?: string; work?: string; dispatch?: { explore?: number } }[]
+  pets?: { id: string; name?: string; work?: string; dispatch?: Record<string, number | undefined> }[]
   durations?: { id: string; name?: string; ms?: number }[]
   dyes?: { id?: string; coat?: string; trim?: string; hair?: string }[]
   sashes?: { id?: string; color?: string }[]

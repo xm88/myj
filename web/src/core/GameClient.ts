@@ -4,6 +4,7 @@ import { gateEdge, pastGate } from '../game/camera'
 import { nearestPacks } from '../game/crowd'
 import { guideQuest, questGuide } from '../game/guide'
 import { arriveDistance, focusReach } from '../game/npc'
+import { resetExpeditionStore } from '../features/expedition/expeditionStore'
 import { profileStore } from '../stores/profileStore'
 import { sessionStore } from '../stores/sessionStore'
 import { uiStore } from '../stores/uiStore'
@@ -91,6 +92,7 @@ export class GameClient {
       profile: null,
     })
     localStorage.removeItem('float_token')
+    resetExpeditionStore()
     this.ws?.close()
     this.ws = null
   }

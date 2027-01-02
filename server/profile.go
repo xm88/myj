@@ -61,7 +61,7 @@ func (a *App) profile(id string) M {
 	jobs := []M{}
 	for _, j := range a.expeditionJobs(id) {
 		n := a.def("dispatchNodes", str(j["node_id"]))
-		jobs = append(jobs, M{"id": j["id"], "petName": petNames[str(j["player_pet_id"])], "nodeId": j["node_id"], "nodeName": n["name"], "durationId": j["duration_id"], "endsAt": j["ends_at"], "ready": now() >= num(j["ends_at"])})
+		jobs = append(jobs, M{"id": j["id"], "petName": petNames[str(j["player_pet_id"])], "nodeId": j["node_id"], "nodeName": n["name"], "durationId": j["duration_id"], "startedAt": j["started_at"], "endsAt": j["ends_at"], "ready": now() >= num(j["ends_at"])})
 	}
 	s["pets"], s["dispatches"] = pets, jobs
 	// 活动任务带当前进度，可接取任务按服务器前置条件计算，客户端不自行判定。

@@ -248,3 +248,19 @@ func playLostVoyageToReady(t *testing.T, a *App, token, playerID, petID, choice 
 	}
 	return ready
 }
+
+func TestProfileDispatchExposesStartedAt(t *testing.T) {
+	a := testApp(t)
+	token, id := newGuest(t, a)
+	a.givePet(id, "forest_cat", false)
+	pet := str(a.one("SELECT id FROM player_pets WHERE player_id=? AND template_id='forest_cat'", id)["id"])
+	okRequest(t, a, "/api/dispatches", token, M{"petId": pet, "nodeId": "node_green_herb", "durationId": "scout"})
+	profile := okRequest(t, a, "/api/profile", token, nil)
+	jobs := objects(profile["dispatches"])
+	if len(jobs) != 1 {
+		t.Fatalf("ordinary dispatch missing: %v", profile["dispatches"])
+	}
+	if num(jobs[0]["startedAt"]) <= 0 || num(jobs[0]["endsAt"]) <= num(jobs[0]["startedAt"]) {
+		t.Fatalf("dispatch times: %v", jobs[0])
+	}
+}

@@ -31,7 +31,12 @@ export const initialExpeditionState = (): ExpeditionStoreState => ({
 export const expeditionStore = createStore<ExpeditionStoreState>(() => initialExpeditionState())
 
 let ticket = 0
+let session = 0
 let inflight: Promise<ExpeditionList | null> | null = null
+
+function sameSession(mine: number) {
+  return mine === session
+}
 
 function rememberChoices(list: ExpeditionList, previous: Record<string, string>) {
   const next = { ...previous }
@@ -52,6 +57,7 @@ export function rememberedChoiceName(exp: ExpeditionView | null | undefined): st
 
 export function resetExpeditionStore() {
   ticket += 1
+  session += 1
   inflight = null
   expeditionStore.setState(initialExpeditionState(), true)
 }
@@ -98,19 +104,24 @@ export async function runExpeditionAction(
   busyKey: string,
 ): Promise<boolean> {
   if (expeditionStore.getState().busyKey) return false
+  const mine = session
   expeditionStore.setState({ busyKey, error: '' })
   try {
     await api(path, body)
+    if (!sameSession(mine)) return false
     await gameClient.refresh()
+    if (!sameSession(mine)) return false
     await loadExpeditions(true)
-    return true
+    return sameSession(mine)
   } catch (err) {
+    if (!sameSession(mine)) return false
     const text = err instanceof Error ? err.message : '没做成'
     gameClient.toast(text)
     await loadExpeditions(true)
+    if (!sameSession(mine)) return false
     expeditionStore.setState({ error: text })
     return false
   } finally {
-    expeditionStore.setState({ busyKey: '' })
+    if (sameSession(mine)) expeditionStore.setState({ busyKey: '' })
   }
 }

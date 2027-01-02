@@ -130,6 +130,13 @@ func (a *App) route(r *http.Request, b M) any {
 			return M{"trade": a.tradeView(id)}
 		case "/api/album":
 			return a.album(id)
+		case "/api/expeditions":
+			return a.listExpeditions(id)
+		}
+		if strings.HasPrefix(path, "/api/expeditions/") {
+			expID := strings.TrimPrefix(path, "/api/expeditions/")
+			check(expID != "" && !strings.Contains(expID, "/"), "没有这次远征")
+			return a.expeditionDetail(id, expID)
 		}
 	}
 	if method == "POST" {
@@ -174,6 +181,16 @@ func (a *App) route(r *http.Request, b M) any {
 			a.claimDispatch(id, s("id"))
 		case "/api/dispatches/finish":
 			a.finishDispatch(id, s("id"))
+		case "/api/expeditions/accept":
+			return a.acceptExpedition(id, s("templateId"))
+		case "/api/expeditions/dispatch":
+			return a.dispatchExpedition(id, s("id"), s("petId"), number(b["revision"], -1), truth(b["collect"]))
+		case "/api/expeditions/choose":
+			return a.chooseExpedition(id, s("id"), s("choiceId"), number(b["revision"], -1))
+		case "/api/expeditions/claim":
+			return a.claimExpedition(id, s("id"), number(b["revision"], -1))
+		case "/api/expeditions/abandon":
+			return a.abandonExpedition(id, s("id"), number(b["revision"], -1))
 		case "/api/craft":
 			a.craft(id, s("recipeId"))
 		case "/api/temper":

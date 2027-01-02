@@ -200,4 +200,67 @@ CREATE TABLE IF NOT EXISTS stall_goods (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_stall_goods ON stall_goods(stall_id);
+
+CREATE TABLE IF NOT EXISTS expeditions (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  template_id TEXT NOT NULL,
+  template_version INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  choice_id TEXT NOT NULL DEFAULT '',
+  revision INTEGER NOT NULL DEFAULT 1,
+  weather_id TEXT NOT NULL DEFAULT '',
+  period TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  claimed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_expeditions_player ON expeditions(player_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_expeditions_active_template
+  ON expeditions(player_id, template_id)
+  WHERE status NOT IN ('claimed', 'abandoned');
+
+CREATE TABLE IF NOT EXISTS expedition_objectives (
+  id TEXT PRIMARY KEY,
+  expedition_id TEXT NOT NULL,
+  stage TEXT NOT NULL,
+  objective_key TEXT NOT NULL,
+  type TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  need INTEGER NOT NULL,
+  current INTEGER NOT NULL DEFAULT 0,
+  text TEXT NOT NULL DEFAULT '',
+  UNIQUE (expedition_id, objective_key)
+);
+CREATE INDEX IF NOT EXISTS idx_expedition_objectives_exp ON expedition_objectives(expedition_id, stage);
+
+CREATE TABLE IF NOT EXISTS expedition_dispatch_links (
+  expedition_id TEXT NOT NULL,
+  dispatch_id TEXT NOT NULL UNIQUE,
+  player_pet_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (expedition_id, dispatch_id)
+);
+
+CREATE TABLE IF NOT EXISTS expedition_events (
+  id TEXT PRIMARY KEY,
+  expedition_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  event_key TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (expedition_id, event_key)
+);
+CREATE INDEX IF NOT EXISTS idx_expedition_events_player ON expedition_events(player_id, created_at);
+
+CREATE TABLE IF NOT EXISTS expedition_claims (
+  id TEXT PRIMARY KEY,
+  expedition_id TEXT NOT NULL UNIQUE,
+  player_id TEXT NOT NULL,
+  reward_id TEXT NOT NULL,
+  rewards TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_expedition_claims_player ON expedition_claims(player_id, created_at);
 `

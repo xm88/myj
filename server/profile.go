@@ -59,7 +59,7 @@ func (a *App) profile(id string) M {
 		pets = append(pets, view)
 	}
 	jobs := []M{}
-	for _, j := range a.jobs(id) {
+	for _, j := range a.expeditionJobs(id) {
 		n := a.def("dispatchNodes", str(j["node_id"]))
 		jobs = append(jobs, M{"id": j["id"], "petName": petNames[str(j["player_pet_id"])], "nodeId": j["node_id"], "nodeName": n["name"], "durationId": j["duration_id"], "endsAt": j["ends_at"], "ready": now() >= num(j["ends_at"])})
 	}

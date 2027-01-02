@@ -171,6 +171,7 @@ func (a *App) emit(id string, ev M) {
 	if ready {
 		a.toast(id, "有任务可以交付了")
 	}
+	a.applyExpeditionEvent(id, ev)
 }
 
 // turnIn 校验任务完成后标记交付、发放奖励，并按前置条件接续后续主线。

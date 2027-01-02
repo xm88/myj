@@ -1,0 +1,24 @@
+[
+  {
+    "id": "enc_lost_wreck",
+    "name": "船骸调查",
+    "kind": "explore",
+    "mapId": "wild_greenleaf",
+    "desc": "沿残讯找到搁浅的船板，核对航线。"
+  },
+  {
+    "id": "enc_lost_rescue",
+    "name": "旅人救援",
+    "kind": "rescue",
+    "mapId": "wild_greenleaf",
+    "desc": "失散的旅人困在林缘，需要一条回路。"
+  },
+  {
+    "id": "enc_lost_beast",
+    "name": "异兽拦路",
+    "kind": "combat",
+    "mapId": "wild_greenleaf",
+    "monsterId": "slime",
+    "desc": "异兽循着船骸气味聚集，必须先清开道路。"
+  }
+]

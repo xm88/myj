@@ -1,0 +1,18 @@
+[
+  {
+    "id": "reward_lost_voyage",
+    "exp": 40,
+    "gold": 25,
+    "flag": "trail_lost_voyage",
+    "items": [
+      {
+        "itemId": "wood",
+        "count": 4
+      },
+      {
+        "itemId": "wind_feather",
+        "count": 2
+      }
+    ]
+  }
+]

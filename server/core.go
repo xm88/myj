@@ -404,12 +404,19 @@ func (a *App) constant(k string) float64 { return num(obj(a.data["constants"])[k
 // loadConfig 读取配置目录并校验引用，避免缺失模板进入运行时。
 func loadConfig(root string) M {
 	data := M{}
-	for _, kind := range []string{"items", "skills", "pets", "monsters", "maps", "npcs", "quests", "recipes"} {
+	for _, kind := range []string{"items", "skills", "pets", "monsters", "maps", "npcs", "quests", "recipes", "expeditions", "encounters"} {
 		b, e := os.ReadFile(filepath.Join(root, "config", kind+".json"))
 		must(e)
 		var v []any
 		must(json.Unmarshal(b, &v))
 		data[kind] = v
+	}
+	{
+		b, e := os.ReadFile(filepath.Join(root, "config", "expedition_rewards.json"))
+		must(e)
+		var v []any
+		must(json.Unmarshal(b, &v))
+		data["expeditionRewards"] = v
 	}
 	b, e := os.ReadFile(filepath.Join(root, "config", "world.json"))
 	must(e)
@@ -422,7 +429,7 @@ func loadConfig(root string) M {
 
 // validateConfig 检查重复 ID 和跨表引用，错误配置会阻止服务启动。
 func validateConfig(data M) {
-	kinds := []string{"items", "skills", "pets", "monsters", "maps", "npcs", "quests", "recipes", "dispatchNodes", "durations", "weathers"}
+	kinds := []string{"items", "skills", "pets", "monsters", "maps", "npcs", "quests", "recipes", "dispatchNodes", "durations", "weathers", "expeditions", "encounters", "expeditionRewards"}
 	idx := map[string]map[string]bool{}
 	for _, kind := range kinds {
 		idx[kind] = map[string]bool{}
@@ -494,6 +501,51 @@ func validateConfig(data M) {
 		ref("maps", n["mapId"])
 		for _, i := range objects(n["basePerHour"]) {
 			ref("items", i["itemId"])
+		}
+	}
+	for _, e := range objects(data["encounters"]) {
+		ref("maps", e["mapId"])
+		ref("monsters", e["monsterId"])
+	}
+	for _, r := range objects(data["expeditionRewards"]) {
+		for _, i := range objects(r["items"]) {
+			ref("items", i["itemId"])
+		}
+	}
+	for _, exp := range objects(data["expeditions"]) {
+		ref("npcs", exp["giver"])
+		ref("npcs", exp["turnin"])
+		ref("maps", exp["mapId"])
+		ref("expeditionRewards", exp["rewardId"])
+		scout := obj(exp["scout"])
+		ref("items", scout["clueItemId"])
+		if num(scout["durationMs"]) <= 0 {
+			panic(fmt.Errorf("expedition %s needs scout duration", str(exp["id"])))
+		}
+		choices := objects(exp["choices"])
+		if len(choices) == 0 {
+			panic(fmt.Errorf("expedition %s needs choices", str(exp["id"])))
+		}
+		seen := map[string]bool{}
+		for _, c := range choices {
+			cid := str(c["id"])
+			if cid == "" || seen[cid] {
+				panic(fmt.Errorf("invalid/duplicate expedition choice: %s", cid))
+			}
+			seen[cid] = true
+			ref("encounters", c["encounterId"])
+			objs := objects(c["objectives"])
+			if len(objs) == 0 {
+				panic(fmt.Errorf("expedition %s choice %s needs objectives", str(exp["id"]), cid))
+			}
+			for _, g := range objs {
+				if str(g["key"]) == "" || str(g["type"]) == "" {
+					panic(fmt.Errorf("expedition %s objective needs key and type", str(exp["id"])))
+				}
+				ref("maps", g["mapId"])
+				ref("monsters", g["monsterId"])
+				ref("items", g["itemId"])
+			}
 		}
 	}
 }
@@ -618,6 +670,7 @@ func newApp(root, file string) *App {
 		}
 	}
 	a.migratePetColumns()
+	a.migrateExpeditions()
 	a.backfillPets()
 	a.weather = M{"id": "clear", "until": now() + a.constant("weatherMs")}
 	if r := a.one("SELECT value FROM world_state WHERE key='weather'"); r != nil {

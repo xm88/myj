@@ -120,15 +120,21 @@ export function ExpeditionBoard() {
 
   return (
     <div className="expedition-board">
-      <p className="lede">莎雅把失踪航船的残讯交给旅团。低等级旅人也可以接「云海失航」。进度和奖励都以服务器为准。</p>
+      {list.active.length ? null : (
+        <p className="lede">莎雅把失踪航船的残讯交给旅团。低等级旅人也可以接「云海失航」。进度和奖励都以服务器为准。</p>
+      )}
       {!connected ? <p className="empty">正在重连。连上后会再向服务器核对远征进度。</p> : null}
       {error ? <p className="expedition-error" role="alert">{error}</p> : null}
 
       <ExpeditionMap expedition={selected} mapName={destName} townName={townName} />
 
-      <h3>可以接</h3>
-      {!loaded ? <p className="empty">正在向服务器核对远征。</p> : null}
-      {loaded && !list.available.length ? <p className="empty">现在没有可接的远征。</p> : null}
+      {list.active.length && !list.available.length ? null : (
+        <>
+          <h3>可以接</h3>
+          {!loaded ? <p className="empty">正在向服务器核对远征。</p> : null}
+          {loaded && !list.available.length ? <p className="empty">现在没有可接的远征。</p> : null}
+        </>
+      )}
       {list.available.map((offer) => (
         <div key={offer.templateId} className="item expedition-offer">
           <div>
@@ -144,22 +150,26 @@ export function ExpeditionBoard() {
         </div>
       ))}
 
-      <h3>进行中</h3>
-      {loaded && !list.active.length ? <p className="empty">还没有进行中的远征。</p> : null}
-      {list.active.map((row) => (
-        <button
-          key={row.id}
-          type="button"
-          className={['item', 'as-btn', selected?.id === row.id ? 'on' : ''].filter(Boolean).join(' ')}
-          onClick={() => setSelectedId(row.id)}
-        >
-          <div>
-            <b>{row.name}</b>
-            {' '}
-            <small>{row.statusName}</small>
-          </div>
-        </button>
-      ))}
+      {list.active.length === 1 ? null : (
+        <>
+          <h3>进行中</h3>
+          {loaded && !list.active.length ? <p className="empty">还没有进行中的远征。</p> : null}
+          {list.active.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              className={['item', 'as-btn', selected?.id === row.id ? 'on' : ''].filter(Boolean).join(' ')}
+              onClick={() => setSelectedId(row.id)}
+            >
+              <div>
+                <b>{row.name}</b>
+                {' '}
+                <small>{row.statusName}</small>
+              </div>
+            </button>
+          ))}
+        </>
+      )}
 
       {selected && (list.active.some((row) => row.id === selected.id) || list.history.some((row) => row.id === selected.id)) ? (
         <ExpeditionDetail

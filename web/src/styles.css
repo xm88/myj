@@ -910,6 +910,7 @@ button.linkish { border: 0; background: transparent; padding: 0; }
 }
 .panel.wide { width: min(760px, calc(100% - 28px)); }
 .panel.win-merit { height: min(620px, calc(100% - 16px)); }
+.panel.win-expedition { height: min(680px, calc(100% - 16px)); }
 .panel-head { flex: none; align-items: flex-start; }
 .panel-head h2 { margin: 0; font-size: 16px; color: white; }
 .panel-head .btn { background: transparent; color: white; border-color: rgba(255, 255, 255, 0.45); }
@@ -4468,8 +4469,8 @@ button.item { width: 100%; text-align: left; color: inherit; }
   border: 1px solid #d7a07a;
 }
 .expedition-map {
-  margin: 0 0 10px;
-  padding: 10px;
+  margin: 0 0 8px;
+  padding: 8px;
   border: 1px solid #c9ad6a;
   background:
     linear-gradient(180deg, rgba(255, 248, 230, 0.92), rgba(247, 237, 212, 0.96)),
@@ -4482,7 +4483,7 @@ button.item { width: 100%; text-align: left; color: inherit; }
   align-items: center;
 }
 .expedition-port {
-  padding: 8px;
+  padding: 6px;
   text-align: center;
   border: 1px solid #e4d2a8;
   background: #fffaf0;
@@ -4519,6 +4520,7 @@ button.item { width: 100%; text-align: left; color: inherit; }
 }
 .expedition-map-note { margin: 8px 0 0; color: var(--ink-soft); }
 .expedition-detail { margin-top: 8px; }
+.expedition-hint { margin-top: 8px; }
 .expedition-acts { margin-top: 8px; }
 .expedition-reward { margin: 8px 0 0; color: #2d6a3e; }
 .expedition-offer small.qdesc { display: block; margin-top: 4px; }

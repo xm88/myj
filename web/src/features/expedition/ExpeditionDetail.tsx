@@ -38,8 +38,8 @@ export function ExpeditionDetail({
           {expedition.revision}
         </small>
       </header>
-      {expedition.desc ? <p className="lede">{expedition.desc}</p> : null}
       {hint ? <p className="empty expedition-hint">{hint}</p> : null}
+      {!hint && expedition.desc ? <p className="lede">{expedition.desc}</p> : null}
 
       {expedition.status === 'clue' ? (
         <>

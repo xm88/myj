@@ -1,5 +1,6 @@
 /** 单条远征的状态、选择、目标和交付。操作只提交服务器给的 revision。 */
 
+import { rememberedChoiceName } from './expeditionStore'
 import { choiceName, scoutHint, type ExpeditionView } from './expeditionTypes'
 
 function itemLabel(config: { items?: { id: string; name?: string }[] } | null, itemId: string) {
@@ -63,7 +64,7 @@ export function ExpeditionDetail({
       {objectives.length ? (
         <>
           <h3>探索目标</h3>
-          {expedition.choiceId ? <p className="lede">当前航路：{choiceName(expedition)}</p> : null}
+          {expedition.choiceId ? <p className="lede">当前航路：{choiceName(expedition, rememberedChoiceName(expedition))}</p> : null}
           {objectives.map((goal) => (
             <div key={goal.key} className="qline">
               <span>{goal.text}</span>

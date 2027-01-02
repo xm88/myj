@@ -1,26 +1,11 @@
 /** 电脑端远征窗口：接取、查看服务器状态、选路、返回和领取。侦察派遣留给手机助手。 */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../../core/api'
-import { gameClient } from '../../core/GameClient'
-import { useProfile, useSession } from '../../stores/hooks'
+import { useMemo, useState } from 'react'
 import { usePanel } from '../panels/usePanel'
 import { ExpeditionDetail } from './ExpeditionDetail'
 import { ExpeditionMap } from './ExpeditionMap'
-import {
-  EMPTY_EXPEDITION_LIST,
-  type ExpeditionList,
-  type ExpeditionOffer,
-  type ExpeditionView,
-} from './expeditionTypes'
-
-function asList(data: Partial<ExpeditionList> | null | undefined): ExpeditionList {
-  return {
-    available: Array.isArray(data?.available) ? data.available : [],
-    active: Array.isArray(data?.active) ? data.active : [],
-    history: Array.isArray(data?.history) ? data.history : [],
-  }
-}
+import { useExpeditions } from './useExpeditions'
+import type { ExpeditionOffer, ExpeditionView } from './expeditionTypes'
 
 function mapLabel(config: { maps?: { id: string; name?: string }[] } | null, mapId: string | undefined, fallback: string) {
   if (!mapId) return fallback
@@ -29,88 +14,23 @@ function mapLabel(config: { maps?: { id: string; name?: string }[] } | null, map
 
 export function ExpeditionBoard() {
   const { profile, config } = usePanel({ config: true })
-  const connected = useSession((state) => state.connected)
-  const profileEpoch = useProfile((state) => state.profileEpoch)
-  const [list, setList] = useState<ExpeditionList>(EMPTY_EXPEDITION_LIST)
+  const { list, loaded, error, stale, busy, connected, reload, run } = useExpeditions(Boolean(profile))
   const [selectedId, setSelectedId] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-  const ticket = useRef(0)
-  const wasConnected = useRef(connected)
-
-  const load = useCallback(async () => {
-    const mine = ++ticket.current
-    try {
-      const data = asList(await api<ExpeditionList>('/api/expeditions'))
-      if (mine !== ticket.current) return data
-      setList(data)
-      setLoaded(true)
-      setSelectedId((current) => {
-        if (current && (data.active.some((row) => row.id === current) || data.history.some((row) => row.id === current))) {
-          return current
-        }
-        return data.active[0]?.id || data.history[0]?.id || ''
-      })
-      return data
-    } catch (err) {
-      if (mine !== ticket.current) return null
-      const text = err instanceof Error ? err.message : '远征列表没有取到'
-      setError(text)
-      gameClient.toast(text)
-      setLoaded(true)
-      return null
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load, profileEpoch])
-
-  useEffect(() => {
-    if (connected && !wasConnected.current) void load()
-    wasConnected.current = connected
-  }, [connected, load])
-
-  const watching = list.active.some((row) => row.status === 'scouting' || row.status === 'adventuring')
-  useEffect(() => {
-    if (!watching || !connected) return
-    const timer = window.setInterval(() => {
-      void load()
-    }, 4000)
-    return () => window.clearInterval(timer)
-  }, [watching, connected, load])
 
   const selected = useMemo(() => {
     return list.active.find((row) => row.id === selectedId)
       ?? list.history.find((row) => row.id === selectedId)
       ?? list.active[0]
+      ?? list.history[0]
       ?? null
   }, [list, selectedId])
 
-  async function run(path: string, body: Record<string, unknown>) {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await api(path, body)
-      await gameClient.refresh()
-    } catch (err) {
-      const text = err instanceof Error ? err.message : '没做成'
-      setError(text)
-      gameClient.toast(text)
-    } finally {
-      await load()
-      setBusy(false)
-    }
-  }
-
   function accept(offer: ExpeditionOffer) {
-    void run('/api/expeditions/accept', { templateId: offer.templateId })
+    void run('/api/expeditions/accept', { templateId: offer.templateId }, `accept:${offer.templateId}`)
   }
 
   function operate(exp: ExpeditionView, path: string, extra: Record<string, unknown> = {}) {
-    void run(path, { id: exp.id, revision: exp.revision, ...extra })
+    void run(path, { id: exp.id, revision: exp.revision, ...extra }, exp.id)
   }
 
   if (!profile) return null
@@ -124,7 +44,14 @@ export function ExpeditionBoard() {
         <p className="lede">莎雅把失踪航船的残讯交给旅团。低等级旅人也可以接「云海失航」。进度和奖励都以服务器为准。</p>
       )}
       {!connected ? <p className="empty">正在重连。连上后会再向服务器核对远征进度。</p> : null}
-      {error ? <p className="expedition-error" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="expedition-error" role="alert">
+          {error}
+          {stale ? ' 仍显示上次成功取到的远征。' : ''}
+          {' '}
+          <button className="btn light" type="button" onClick={() => void reload()}>重试</button>
+        </p>
+      ) : null}
 
       <ExpeditionMap expedition={selected} mapName={destName} townName={townName} />
 

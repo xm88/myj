@@ -4524,6 +4524,9 @@ button.item { width: 100%; text-align: left; color: inherit; }
 .expedition-acts { margin-top: 8px; }
 .expedition-reward { margin: 8px 0 0; color: #2d6a3e; }
 .expedition-offer small.qdesc { display: block; margin-top: 4px; }
+.phone-card .expedition-error { margin-top: 8px; }
+.phone-card .expedition-error .btn { margin-left: 8px; }
+.phone-job .muted + .muted { margin-top: 4px; }
 
 html, body, #root { margin: 0; height: 100%; }
 

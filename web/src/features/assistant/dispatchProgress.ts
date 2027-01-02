@@ -27,7 +27,7 @@ export function petCanScout(
   pets?: { id: string; work?: string; dispatch?: { explore?: number } }[],
 ) {
   if (pet.busy) return false
-  if (pet.work === '探索') return true
+  if ((pet.work ?? '').includes('探索')) return true
   const def = pets?.find((item) => item.id === pet.templateId)
-  return Number(def?.dispatch?.explore) > 0 || def?.work === '探索'
+  return Number(def?.dispatch?.explore) > 0 || Boolean(def?.work?.includes('探索'))
 }

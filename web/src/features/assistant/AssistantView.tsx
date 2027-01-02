@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../core/api'
 import { gameClient } from '../../core/GameClient'
-import type { DispatchJob, ExpeditionList, ExpeditionView, NewsItem, PetRow, Profile } from '../../core/protocol'
+import type { DispatchJob, NewsItem, Profile } from '../../core/protocol'
 import { useProfile, useSession } from '../../stores/hooks'
 import { profileStore } from '../../stores/profileStore'
 import { uiStore } from '../../stores/uiStore'
-import { jobStartedAt, petCanScout, progressWidth } from './dispatchProgress'
-
-const LOST_VOYAGE = 'exp_lost_voyage'
+import { PhoneExpeditionList } from '../expedition/PhoneExpeditionList'
+import { useExpeditions } from '../expedition/useExpeditions'
+import { jobStartedAt, progressWidth } from './dispatchProgress'
 
 function remain(endsAt: number, clock: number) {
   const left = Math.max(0, endsAt - clock)
@@ -23,30 +23,13 @@ function openPlayPanel(panel: string) {
   uiStore.setState({ panel })
 }
 
-function lostVoyageOf(list: ExpeditionList | null) {
-  return list?.active?.find((item) => item.templateId === LOST_VOYAGE || item.name === '云海失航') ?? null
-}
-
 export function AssistantView() {
   const profile = useProfile((state) => state.profile)
   const config = useProfile((state) => state.config)
   const news = useProfile((state) => state.news)
-  const profileEpoch = useProfile((state) => state.profileEpoch)
   const mode = useSession((state) => state.mode)
-  const connected = useSession((state) => state.connected)
   const [clock, setClock] = useState(Date.now())
-  const [expedition, setExpedition] = useState<ExpeditionView | null>(null)
-  const [pickedPetId, setPickedPetId] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  async function loadExpedition() {
-    try {
-      const data = await api<ExpeditionList>('/api/expeditions')
-      setExpedition(lostVoyageOf(data))
-    } catch {
-      setExpedition(null)
-    }
-  }
+  const expeditions = useExpeditions(mode === 'assistant')
 
   useEffect(() => {
     let cancelled = false
@@ -62,19 +45,13 @@ export function AssistantView() {
     }
   }, [])
 
+  const waitingScout = expeditions.list.active.find((row) => row.status === 'scouting' && row.dispatch && !row.scoutReady)
+  const scoutEndsAt = waitingScout?.dispatch?.endsAt
   useEffect(() => {
-    if (mode !== 'assistant') return
-    void loadExpedition()
-  }, [mode, connected, profileEpoch])
-
-  const scoutEndsAt = expedition?.dispatch?.endsAt
-  const scoutStatus = expedition?.status
-  const scoutReadyFlag = expedition?.scoutReady
-  useEffect(() => {
-    if (mode !== 'assistant' || scoutStatus !== 'scouting' || !scoutEndsAt) return
-    if (clock < scoutEndsAt || scoutReadyFlag) return
-    void loadExpedition()
-  }, [mode, clock, scoutEndsAt, scoutStatus, scoutReadyFlag])
+    if (mode !== 'assistant' || !scoutEndsAt) return
+    if (clock < scoutEndsAt) return
+    void expeditions.reload()
+  }, [mode, clock, scoutEndsAt, expeditions.reload])
 
   const castReadyNow = clock >= Number(profile?.castUntil || 0)
   const pinchReadyNow = clock >= Number(profile?.pinchUntil || 0)
@@ -82,26 +59,7 @@ export function AssistantView() {
   const sealLit = useMemo(() => seals.filter((seal) => seal.open).length, [seals])
   const sealGot = useMemo(() => seals.reduce((sum, seal) => sum + Number(seal.got || 0), 0), [seals])
   const sealSpan = useMemo(() => seals.reduce((sum, seal) => sum + Number(seal.span || 0), 0), [seals])
-  const scoutPets = useMemo(
-    () => (profile?.pets ?? []).filter((pet) => petCanScout(pet, config?.pets)),
-    [profile?.pets, config?.pets],
-  )
-
   if (mode !== 'assistant') return null
-
-  async function runExpedition(body: Record<string, unknown>) {
-    if (!expedition || busy) return
-    setBusy(true)
-    try {
-      await gameClient.act('/api/expeditions/dispatch', body)
-      setPickedPetId(null)
-      await loadExpedition()
-    } catch {
-      await loadExpedition()
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <main className="assistant">
@@ -157,21 +115,23 @@ export function AssistantView() {
               打开派遣
             </button>
           </section>
-          <ExpeditionCard
-            expedition={expedition}
+          <PhoneExpeditionList
+            list={expeditions.list}
+            loaded={expeditions.loaded}
+            error={expeditions.error}
+            stale={expeditions.stale}
+            busyKey={expeditions.busyKey}
             pets={profile?.pets ?? []}
-            scoutPets={scoutPets}
+            catalog={config?.pets}
+            ordinaryJobs={profile?.dispatches}
             clock={clock}
-            pickedPetId={pickedPetId}
-            busy={busy}
-            onPick={setPickedPetId}
-            onDispatch={() => {
-              if (!expedition || !pickedPetId) return
-              void runExpedition({ id: expedition.id, petId: pickedPetId, revision: expedition.revision })
+            choiceNames={expeditions.choiceNames}
+            onRetry={() => void expeditions.reload()}
+            onDispatch={(exp, petId) => {
+              void expeditions.run('/api/expeditions/dispatch', { id: exp.id, petId, revision: exp.revision }, exp.id)
             }}
-            onCollect={() => {
-              if (!expedition) return
-              void runExpedition({ id: expedition.id, revision: expedition.revision, collect: true })
+            onCollect={(exp) => {
+              void expeditions.run('/api/expeditions/dispatch', { id: exp.id, revision: exp.revision, collect: true }, exp.id)
             }}
           />
           <AssistantCard title="拍卖" small="跳市" text="看在售、上架材料。成交仍按原来的旅税结算。" panel="market" />
@@ -221,92 +181,6 @@ export function AssistantView() {
         </section>
       </div>
     </main>
-  )
-}
-
-function ExpeditionCard({
-  expedition,
-  pets,
-  scoutPets,
-  clock,
-  pickedPetId,
-  busy,
-  onPick,
-  onDispatch,
-  onCollect,
-}: {
-  expedition: ExpeditionView | null
-  pets: PetRow[]
-  scoutPets: PetRow[]
-  clock: number
-  pickedPetId: string | null
-  busy: boolean
-  onPick: (id: string | null) => void
-  onDispatch: () => void
-  onCollect: () => void
-}) {
-  const scout = expedition?.dispatch
-  const scoutPet = pets.find((pet) => pet.id === scout?.petId)
-  const scoutReady = Boolean(expedition?.scoutReady || scout?.ready || (scout && clock >= scout.endsAt))
-  const afterClue = expedition && expedition.status !== 'preparing' && expedition.status !== 'scouting'
-
-  return (
-    <section className="phone-card">
-      <div className="card-top">
-        <b>远征</b>{' '}
-        <small>{expedition?.statusName || '云海失航'}</small>
-      </div>
-      {!expedition ? <p className="muted">还没有进行中的「云海失航」。接取后可以在这里派出侦察。</p> : null}
-      {expedition ? (
-        <article className="phone-job">
-          <b>{expedition.name || '云海失航'}</b>
-          <div className="muted">{expedition.statusName}</div>
-          {expedition.status === 'preparing' ? (
-            <>
-              <p>先派一只探索型灵兽去侦察。</p>
-              {scoutPets.length ? (
-                <div className="row" style={{ flexWrap: 'wrap' }}>
-                  {scoutPets.map((pet) => (
-                    <button
-                      key={pet.id}
-                      className={pickedPetId === pet.id ? 'btn lantern' : 'btn light'}
-                      type="button"
-                      onClick={() => onPick(pickedPetId === pet.id ? null : pet.id ?? null)}
-                    >
-                      {pet.name}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="muted">现在没有空闲的探索型灵兽。</p>
-              )}
-              <div className="row">
-                <button className="btn lantern" type="button" disabled={!pickedPetId || busy} onClick={onDispatch}>
-                  派出侦察
-                </button>
-              </div>
-            </>
-          ) : null}
-          {expedition.status === 'scouting' && scout ? (
-            <>
-              <div>
-                {scoutPet?.name || '探索灵兽'} · 侦察
-              </div>
-              <div className="progress">
-                <i style={{ width: progressWidth(scout.startedAt, scout.endsAt, clock, scoutReady) }} />
-              </div>
-              <div>{scoutReady ? '侦察已经回来了' : `剩余 ${remain(scout.endsAt, clock)}`}</div>
-              <div className="row">
-                <button className="btn lantern" type="button" disabled={!scoutReady || busy} onClick={onCollect}>
-                  收取线索
-                </button>
-              </div>
-            </>
-          ) : null}
-          {afterClue ? <p>线索已经拿到。请到电脑上继续探索。</p> : null}
-        </article>
-      ) : null}
-    </section>
   )
 }
 

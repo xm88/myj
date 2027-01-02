@@ -1,5 +1,6 @@
 /** 远征航线示意：只根据服务器状态点亮阶段，不在本地推演进度。 */
 
+import { rememberedChoiceName } from './expeditionStore'
 import { choiceName, type ExpeditionView } from './expeditionTypes'
 
 const STAGES = [
@@ -59,7 +60,7 @@ export function ExpeditionMap({
       {expedition ? (
         <p className="expedition-map-note">
           {expedition.statusName}
-          {expedition.choiceId ? ` · ${choiceName(expedition)}` : ''}
+          {expedition.choiceId ? ` · ${choiceName(expedition, rememberedChoiceName(expedition))}` : ''}
         </p>
       ) : (
         <p className="expedition-map-note">接下远征后，航线会按服务器进度点亮。</p>

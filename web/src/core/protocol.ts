@@ -104,8 +104,37 @@ export interface DispatchJob {
   id: string
   petName?: string
   nodeName?: string
+  durationId?: string
   ready?: boolean
+  startedAt?: number
   endsAt: number
+}
+
+export interface ExpeditionDispatch {
+  id: string
+  petId?: string
+  status?: string
+  startedAt: number
+  endsAt: number
+  ready?: boolean
+}
+
+export interface ExpeditionView {
+  id: string
+  templateId?: string
+  name?: string
+  desc?: string
+  status?: string
+  statusName?: string
+  revision: number
+  dispatch?: ExpeditionDispatch
+  scoutReady?: boolean
+}
+
+export interface ExpeditionList {
+  available?: { templateId?: string; name?: string }[]
+  active?: ExpeditionView[]
+  history?: ExpeditionView[]
 }
 
 export interface Snapshot {
@@ -166,6 +195,8 @@ export interface PetRow {
   name?: string
   templateId?: string
   role?: string
+  work?: string
+  busy?: boolean
   active?: boolean
   deployed?: boolean
   panel?: { hp?: number }
@@ -271,6 +302,8 @@ export interface GameConfig {
   npcs?: { id: string; name: string; title?: string; mapId: string; x: number; y: number; panels?: string[] }[]
   monsters?: { id: string; level?: number; tint?: string; role?: string }[]
   skills?: { id: string; name?: string; mp?: number; cooldown?: number; desc?: string }[]
+  pets?: { id: string; name?: string; work?: string; dispatch?: { explore?: number } }[]
+  durations?: { id: string; name?: string; ms?: number }[]
   dyes?: { id?: string; coat?: string; trim?: string; hair?: string }[]
   sashes?: { id?: string; color?: string }[]
   emotes?: { id: string; name: string }[]

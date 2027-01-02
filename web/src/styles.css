@@ -915,6 +915,30 @@ button.linkish { border: 0; background: transparent; padding: 0; }
 .panel-head .btn { background: transparent; color: white; border-color: rgba(255, 255, 255, 0.45); }
 /* 业务列表在窗口内部滚动，操作区保持可见。 */
 .panel-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px; }
+.panel-load, .panel-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 2px 4px;
+}
+.panel-load { flex-direction: row; align-items: center; color: var(--ink-soft); }
+.panel-load p, .panel-load-error p { margin: 0; line-height: 1.6; }
+.panel-load-error b { color: var(--ink); }
+.panel-load-error p { color: var(--ink-soft); }
+.panel-load-spin {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--bar);
+  border-radius: 50%;
+  animation: panel-load-spin 700ms linear infinite;
+}
+@keyframes panel-load-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .panel-load-spin { animation: none; border-top-color: var(--line); }
+}
 .panel > .seg { flex: none; display: flex; gap: 6px; padding: 8px 12px 0; }
 .panel > .seg.thin { padding-top: 6px; }
 .panel > .seg.thin button { font-weight: 600; }

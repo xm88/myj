@@ -1,5 +1,4 @@
 /** 地块底图、传送与镇上痕迹。 */
-// @ts-nocheck
 
 import type { CSSProperties } from 'react'
 import { ActorActionMarks } from '../../components/ActorActionMarks'

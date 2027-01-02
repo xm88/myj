@@ -132,6 +132,30 @@ async function setLevel(session, page, token, playerId, level) {
   if (Number(profile.level) < level) throw new Error(`角色等级仍是 ${profile.level}，没法去月光湖`)
 }
 
+function gatherIdentity(session, expId, key) {
+  return withDb(session, (db) => db.prepare('SELECT map_id, node_kind, target FROM expedition_objectives WHERE expedition_id=? AND objective_key=?').get(expId, key))
+}
+
+/** 把已接实例改成 #67 之前的旧快照：采集目标只留 nodeKind，不改当前配置。 */
+async function prepareOldNodeKindSnapshot(session, page, token, expId) {
+  await session.pauseApi()
+  withDb(session, (db) => {
+    const row = db.prepare('SELECT template_snapshot FROM expeditions WHERE id=?').get(expId)
+    if (!row?.template_snapshot) throw new Error('旧快照准备失败：没有模板快照')
+    const snap = JSON.parse(String(row.template_snapshot))
+    snap.version = 1
+    for (const choice of snap.choices || []) {
+      for (const goal of choice.objectives || []) {
+        if (goal.type === 'gather') delete goal.mapId
+      }
+    }
+    db.prepare('UPDATE expeditions SET template_version=?, template_snapshot=? WHERE id=?').run(1, JSON.stringify(snap), expId)
+    db.prepare("UPDATE expedition_objectives SET map_id='' WHERE expedition_id=? AND type='gather'").run(expId)
+  })
+  await session.resumeApi()
+  await resumeWithToken(page, session.webUrl, token)
+}
+
 async function clickEnabled(page, selector, text) {
   await page.waitForFunction((sel, want) => {
     const rootNode = document.querySelector(sel) || document
@@ -433,7 +457,7 @@ async function runCrossEndFlow(session, browser) {
   await pcCtx.close()
 }
 
-async function runNodeKindCompat(session, browser) {
+async function runFreshMappedGather(session, browser) {
   const ctx = await browser.createBrowserContext()
   const page = await ctx.newPage()
   await page.setViewport({ width: 1280, height: 900 })
@@ -441,40 +465,49 @@ async function runNodeKindCompat(session, browser) {
   const seeded = await playToAdventuring(session, page, '调查船骸')
   await setLevel(session, page, seeded.token, seeded.playerId, 10)
   const before = await activeExpedition(page, seeded.token)
-  const gather = objectiveOf(before, 'gather_herb')
-  if (!gather) throw new Error('旧目标缺少 gather_herb')
-  const identity = withDb(session, (db) => db.prepare('SELECT map_id, node_kind FROM expedition_objectives WHERE expedition_id=? AND objective_key=?').get(before.id, 'gather_herb'))
-  if (String(identity.map_id || '') !== '' || String(identity.node_kind) !== 'herb') {
-    throw new Error('旧云海失航采集目标不再是只写 nodeKind：' + JSON.stringify(identity))
+  if (Number(before.templateVersion) !== 2) {
+    throw new Error('新接取的云海失航不是模板版本 2：' + JSON.stringify(before))
+  }
+  const identity = gatherIdentity(session, before.id, 'gather_herb')
+  if (String(identity?.map_id || '') !== 'wild_greenleaf' || String(identity?.node_kind) !== 'herb') {
+    throw new Error('新接取的采集目标没有绑定翠叶森林：' + JSON.stringify(identity))
+  }
+  if (String(objectiveOf(before, 'gather_herb')?.mapId || '') !== 'wild_greenleaf') {
+    throw new Error('接口没有返回采集目标地图：' + JSON.stringify(objectiveOf(before, 'gather_herb')))
   }
   await travelTo(page, '月光湖')
   await gatherNode(page, '月光露')
+  await wait(800)
+  const wrong = await activeExpedition(page, seeded.token)
+  if (Number(objectiveOf(wrong, 'gather_herb')?.current) !== 0) {
+    throw new Error('新接取后月光湖同类采集推进了翠叶森林目标：' + JSON.stringify(wrong))
+  }
+  if (wrong.status !== 'adventuring') throw new Error('错图采集把远征推进到了 ' + wrong.status)
+  await travelTo(page, '翠叶森林')
+  await gatherNode(page, '翠叶草')
   await waitObjective(page, seeded.token, 'gather_herb', 1)
   await ctx.close()
 }
 
-async function runMappedWrongMap(session, browser) {
+async function runOldSnapshotNodeKind(session, browser) {
   const ctx = await browser.createBrowserContext()
   const page = await ctx.newPage()
   await page.setViewport({ width: 1280, height: 900 })
   await enterGuest(page, session.webUrl)
   const seeded = await playToAdventuring(session, page, '调查船骸')
   await setLevel(session, page, seeded.token, seeded.playerId, 10)
-  const exp = await activeExpedition(page, seeded.token)
-  withDb(session, (db) => {
-    db.prepare('UPDATE expedition_objectives SET map_id=? WHERE expedition_id=? AND objective_key=?').run('wild_greenleaf', exp.id, 'gather_herb')
-  })
-  await resumeWithToken(page, session.webUrl, seeded.token)
+  const current = await activeExpedition(page, seeded.token)
+  await prepareOldNodeKindSnapshot(session, page, seeded.token, current.id)
+  const before = await activeExpedition(page, seeded.token)
+  if (Number(before.templateVersion) !== 1) {
+    throw new Error('旧快照没有保持模板版本 1：' + JSON.stringify(before))
+  }
+  const identity = gatherIdentity(session, before.id, 'gather_herb')
+  if (String(identity?.map_id || '') !== '' || String(identity?.node_kind) !== 'herb') {
+    throw new Error('旧快照采集目标不再是只写 nodeKind：' + JSON.stringify(identity))
+  }
   await travelTo(page, '月光湖')
   await gatherNode(page, '月光露')
-  await wait(800)
-  const wrong = await activeExpedition(page, seeded.token)
-  if (Number(objectiveOf(wrong, 'gather_herb')?.current) !== 0) {
-    throw new Error('写了地图的采集目标被月光湖同类采集推进了：' + JSON.stringify(wrong))
-  }
-  if (wrong.status !== 'adventuring') throw new Error('错图采集把远征推进到了 ' + wrong.status)
-  await travelTo(page, '翠叶森林')
-  await gatherNode(page, '翠叶草')
   await waitObjective(page, seeded.token, 'gather_herb', 1)
   await ctx.close()
 }
@@ -484,8 +517,8 @@ export async function runExpedition(session) {
   try {
     await runBeginnerGuide(session, browser)
     await runCrossEndFlow(session, browser)
-    await runNodeKindCompat(session, browser)
-    await runMappedWrongMap(session, browser)
+    await runFreshMappedGather(session, browser)
+    await runOldSnapshotNodeKind(session, browser)
   } finally {
     await browser.close()
   }

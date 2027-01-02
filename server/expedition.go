@@ -41,7 +41,11 @@ func (a *App) migrateExpeditions() {
 	  period TEXT NOT NULL DEFAULT '',
 	  created_at INTEGER NOT NULL,
 	  updated_at INTEGER NOT NULL,
-	  claimed_at INTEGER
+	  claimed_at INTEGER,
+	  template_snapshot TEXT NOT NULL DEFAULT '',
+	  reward_id TEXT NOT NULL DEFAULT '',
+	  reward_version INTEGER NOT NULL DEFAULT 1,
+	  reward_snapshot TEXT NOT NULL DEFAULT ''
 	)`)
 	a.run(`CREATE INDEX IF NOT EXISTS idx_expeditions_player ON expeditions(player_id, status)`)
 	a.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_expeditions_active_template
@@ -57,6 +61,13 @@ func (a *App) migrateExpeditions() {
 	  need INTEGER NOT NULL,
 	  current INTEGER NOT NULL DEFAULT 0,
 	  text TEXT NOT NULL DEFAULT '',
+	  map_id TEXT NOT NULL DEFAULT '',
+	  node_id TEXT NOT NULL DEFAULT '',
+	  node_kind TEXT NOT NULL DEFAULT '',
+	  monster_id TEXT NOT NULL DEFAULT '',
+	  npc_id TEXT NOT NULL DEFAULT '',
+	  item_id TEXT NOT NULL DEFAULT '',
+	  pet_id TEXT NOT NULL DEFAULT '',
 	  UNIQUE (expedition_id, objective_key)
 	)`)
 	a.run(`CREATE INDEX IF NOT EXISTS idx_expedition_objectives_exp ON expedition_objectives(expedition_id, stage)`)
@@ -86,6 +97,22 @@ func (a *App) migrateExpeditions() {
 	  created_at INTEGER NOT NULL
 	)`)
 	a.run(`CREATE INDEX IF NOT EXISTS idx_expedition_claims_player ON expedition_claims(player_id, created_at)`)
+	a.ensureColumns("expeditions", []struct{ name, ddl string }{
+		{"template_snapshot", "TEXT NOT NULL DEFAULT ''"},
+		{"reward_id", "TEXT NOT NULL DEFAULT ''"},
+		{"reward_version", "INTEGER NOT NULL DEFAULT 1"},
+		{"reward_snapshot", "TEXT NOT NULL DEFAULT ''"},
+	})
+	a.ensureColumns("expedition_objectives", []struct{ name, ddl string }{
+		{"map_id", "TEXT NOT NULL DEFAULT ''"},
+		{"node_id", "TEXT NOT NULL DEFAULT ''"},
+		{"node_kind", "TEXT NOT NULL DEFAULT ''"},
+		{"monster_id", "TEXT NOT NULL DEFAULT ''"},
+		{"npc_id", "TEXT NOT NULL DEFAULT ''"},
+		{"item_id", "TEXT NOT NULL DEFAULT ''"},
+		{"pet_id", "TEXT NOT NULL DEFAULT ''"},
+	})
+	a.backfillExpeditionBindings()
 }
 
 func expeditionActive(status string) bool {
@@ -120,9 +147,8 @@ func (a *App) recordExpeditionEvent(expID, playerID, key string, payload M) bool
 	if a.one("SELECT id FROM expedition_events WHERE expedition_id=? AND event_key=?", expID, key) != nil {
 		return false
 	}
-	a.run("INSERT INTO expedition_events(id,expedition_id,player_id,event_key,payload,created_at) VALUES(?,?,?,?,?,?)",
-		uid(), expID, playerID, key, js(payload), now())
-	return true
+	return a.run("INSERT OR IGNORE INTO expedition_events(id,expedition_id,player_id,event_key,payload,created_at) VALUES(?,?,?,?,?,?)",
+		uid(), expID, playerID, key, js(payload), now()) == 1
 }
 
 func (a *App) linkedDispatch(expID string) M {
@@ -149,7 +175,7 @@ func (a *App) expeditionJobs(playerID string) []M {
 }
 
 func expeditionObjectiveTarget(g M) string {
-	for _, k := range []string{"monsterId", "mapId", "npcId", "petId", "nodeKind", "itemId"} {
+	for _, k := range []string{"nodeId", "monsterId", "npcId", "petId", "nodeKind", "itemId", "mapId"} {
 		if str(g[k]) != "" {
 			return str(g[k])
 		}
@@ -157,11 +183,95 @@ func expeditionObjectiveTarget(g M) string {
 	return ""
 }
 
+func snapshotObject(raw any) M {
+	s := str(raw)
+	if s == "" {
+		return nil
+	}
+	m := obj(parse(s))
+	if str(m["id"]) == "" {
+		return nil
+	}
+	return m
+}
+
+func (a *App) expeditionTemplate(row M) M {
+	if snap := snapshotObject(row["template_snapshot"]); snap != nil {
+		return snap
+	}
+	return a.def("expeditions", str(row["template_id"]))
+}
+
+func (a *App) expeditionReward(row M) M {
+	if snap := snapshotObject(row["reward_snapshot"]); snap != nil {
+		return snap
+	}
+	rewardID := str(row["reward_id"])
+	if rewardID == "" {
+		if tpl := a.expeditionTemplate(row); tpl != nil {
+			rewardID = str(tpl["rewardId"])
+		}
+	}
+	if rewardID == "" {
+		return nil
+	}
+	return a.def("expeditionRewards", rewardID)
+}
+
+func (a *App) bindExpeditionSnapshots(row M) {
+	if snapshotObject(row["template_snapshot"]) != nil && snapshotObject(row["reward_snapshot"]) != nil {
+		return
+	}
+	tpl := a.def("expeditions", str(row["template_id"]))
+	if tpl == nil {
+		return
+	}
+	reward := a.def("expeditionRewards", str(tpl["rewardId"]))
+	rewardID, rewardVersion, rewardSnap := "", 1, ""
+	if reward != nil {
+		rewardID = str(reward["id"])
+		rewardVersion = int(number(reward["version"], 1))
+		rewardSnap = js(clone(reward))
+	}
+	a.run(`UPDATE expeditions SET template_snapshot=?,reward_id=?,reward_version=?,reward_snapshot=? WHERE id=?`,
+		js(clone(tpl)), rewardID, rewardVersion, rewardSnap, row["id"])
+}
+
+func (a *App) backfillExpeditionBindings() {
+	for _, row := range a.rows("SELECT * FROM expeditions") {
+		a.bindExpeditionSnapshots(row)
+	}
+	for _, g := range a.rows("SELECT * FROM expedition_objectives") {
+		if str(g["map_id"]) != "" || str(g["node_id"]) != "" || str(g["node_kind"]) != "" || str(g["monster_id"]) != "" || str(g["npc_id"]) != "" || str(g["item_id"]) != "" || str(g["pet_id"]) != "" {
+			continue
+		}
+		target := str(g["target"])
+		if target == "" {
+			continue
+		}
+		switch str(g["type"]) {
+		case "gather":
+			a.run("UPDATE expedition_objectives SET node_kind=? WHERE id=?", target, g["id"])
+		case "kill":
+			a.run("UPDATE expedition_objectives SET monster_id=? WHERE id=?", target, g["id"])
+		case "enter":
+			a.run("UPDATE expedition_objectives SET map_id=? WHERE id=?", target, g["id"])
+		case "talk":
+			a.run("UPDATE expedition_objectives SET npc_id=? WHERE id=?", target, g["id"])
+		case "collect":
+			a.run("UPDATE expedition_objectives SET item_id=? WHERE id=?", target, g["id"])
+		case "capture":
+			a.run("UPDATE expedition_objectives SET pet_id=? WHERE id=?", target, g["id"])
+		}
+	}
+}
+
 func (a *App) insertExpeditionObjectives(expID, stage string, goals []M) {
 	for _, g := range goals {
-		a.run(`INSERT INTO expedition_objectives(id,expedition_id,stage,objective_key,type,target,need,current,text)
-		  VALUES(?,?,?,?,?,?,?,0,?)`,
-			uid(), expID, stage, str(g["key"]), str(g["type"]), expeditionObjectiveTarget(g), int(need(g)), str(g["text"]))
+		a.run(`INSERT INTO expedition_objectives(id,expedition_id,stage,objective_key,type,target,need,current,text,map_id,node_id,node_kind,monster_id,npc_id,item_id,pet_id)
+		  VALUES(?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?)`,
+			uid(), expID, stage, str(g["key"]), str(g["type"]), expeditionObjectiveTarget(g), int(need(g)), str(g["text"]),
+			str(g["mapId"]), str(g["nodeId"]), str(g["nodeKind"]), str(g["monsterId"]), str(g["npcId"]), str(g["itemId"]), str(g["petId"]))
 	}
 }
 
@@ -205,24 +315,75 @@ func (a *App) expeditionChoice(tpl M, choiceID string) M {
 	return nil
 }
 
+func petHasSpecialty(def M, spec string) bool {
+	if spec == "" || def == nil {
+		return false
+	}
+	if num(obj(def["dispatch"])[spec]) > 0 {
+		return true
+	}
+	work := str(def["work"])
+	switch spec {
+	case "explore":
+		return work == "探索" || work == "雷暴探索" || work == "夜间探索" || work == "高地探索" || work == "迷雾探索" || work == "遗迹探索"
+	case "herb", "gather":
+		return work == "采药"
+	case "fish":
+		return work == "钓鱼"
+	case "ore", "mine":
+		return work == "挖矿" || work == "熔岩矿"
+	case "escort":
+		return work == "护送"
+	case "wood", "collect":
+		return work == "收集" || work == "搬运"
+	}
+	return false
+}
+
+func scoutSpecialties(tpl M) []string {
+	scout := obj(tpl["scout"])
+	out := []string{}
+	seen := map[string]bool{}
+	for _, v := range arr(scout["requiredSpecialties"]) {
+		s := str(v)
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	if truth(scout["needExplore"]) && !seen["explore"] {
+		out = append(out, "explore")
+	}
+	return out
+}
+
 func (a *App) petCanScout(pet, tpl M) bool {
 	def := a.def("pets", str(pet["template_id"]))
 	if def == nil {
 		return false
 	}
-	if !truth(obj(tpl["scout"])["needExplore"]) {
+	specs := scoutSpecialties(tpl)
+	if len(specs) == 0 {
 		return true
 	}
-	return num(obj(def["dispatch"])["explore"]) > 0 || str(def["work"]) == "探索"
+	for _, spec := range specs {
+		if petHasSpecialty(def, spec) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *App) expeditionView(row M) M {
-	tpl := a.def("expeditions", str(row["template_id"]))
+	tpl := a.expeditionTemplate(row)
 	status := str(row["status"])
 	view := M{
 		"id":              row["id"],
 		"templateId":      row["template_id"],
 		"templateVersion": row["template_version"],
+		"rewardId":        row["reward_id"],
+		"rewardVersion":   row["reward_version"],
 		"name":            "",
 		"desc":            "",
 		"status":          status,
@@ -248,7 +409,7 @@ func (a *App) expeditionView(row M) M {
 			}
 			view["choices"] = choices
 		}
-		if reward := a.def("expeditionRewards", str(tpl["rewardId"])); reward != nil {
+		if reward := a.expeditionReward(row); reward != nil {
 			view["reward"] = reward
 		}
 	}
@@ -306,10 +467,13 @@ func (a *App) acceptExpedition(playerID, templateID string) M {
 	check(a.canAcceptExpedition(p, tpl), "现在还不能接")
 	id := uid()
 	t := now()
-	a.run(`INSERT INTO expeditions(id,player_id,template_id,template_version,status,stage,choice_id,revision,weather_id,period,created_at,updated_at,claimed_at)
-	  VALUES(?,?,?,?,?,?, '',1,?,?,?,?,NULL)`,
-		id, playerID, templateID, int(num(tpl["version"])), expPreparing, expPreparing, str(a.weather["id"]), a.period, t, t)
-	a.recordExpeditionEvent(id, playerID, "accept", M{"templateId": templateID})
+	reward := a.def("expeditionRewards", str(tpl["rewardId"]))
+	check(reward != nil, "远征奖励坏了")
+	a.run(`INSERT INTO expeditions(id,player_id,template_id,template_version,status,stage,choice_id,revision,weather_id,period,created_at,updated_at,claimed_at,template_snapshot,reward_id,reward_version,reward_snapshot)
+	  VALUES(?,?,?,?,?,?, '',1,?,?,?,?,NULL,?,?,?,?)`,
+		id, playerID, templateID, int(number(tpl["version"], 1)), expPreparing, expPreparing, str(a.weather["id"]), a.period, t, t,
+		js(clone(tpl)), str(reward["id"]), int(number(reward["version"], 1)), js(clone(reward)))
+	a.recordExpeditionEvent(id, playerID, "accept", M{"templateId": templateID, "templateVersion": number(tpl["version"], 1), "rewardId": reward["id"], "rewardVersion": number(reward["version"], 1)})
 	a.toast(playerID, "接下了远征「"+str(tpl["name"])+"」")
 	a.notify(playerID)
 	return a.expeditionView(a.requireExpedition(playerID, id))
@@ -319,7 +483,7 @@ func (a *App) acceptExpedition(playerID, templateID string) M {
 func (a *App) dispatchExpedition(playerID, expID, petID string, rev float64, collect bool) M {
 	row := a.requireExpedition(playerID, expID)
 	a.requireRevision(row, rev)
-	tpl := a.def("expeditions", str(row["template_id"]))
+	tpl := a.expeditionTemplate(row)
 	check(tpl != nil, "远征模板坏了")
 	if collect || str(row["status"]) == expScouting {
 		return a.collectExpeditionClue(playerID, row, tpl)
@@ -329,7 +493,12 @@ func (a *App) dispatchExpedition(playerID, expID, petID string, rev float64, col
 	check(owned != nil, "没有这只灵伴")
 	check(!a.busy(petID), "它已经出门了")
 	check(len(a.jobs(playerID)) < 3, "同时最多派遣 3 只")
-	check(a.petCanScout(owned, tpl), "需要探索型灵兽")
+	if !a.petCanScout(owned, tpl) {
+		if len(arr(obj(tpl["scout"])["requiredSpecialties"])) > 0 {
+			fail("需要符合委托专长的灵兽")
+		}
+		fail("需要探索型灵兽")
+	}
 	scout := obj(tpl["scout"])
 	a.run("UPDATE player_pets SET active=0,deployed=0 WHERE id=?", petID)
 	a.refresh(playerID)
@@ -375,7 +544,7 @@ func (a *App) collectExpeditionClue(playerID string, row, tpl M) M {
 func (a *App) chooseExpedition(playerID, expID, choiceID string, rev float64) M {
 	row := a.requireExpedition(playerID, expID)
 	a.requireRevision(row, rev)
-	tpl := a.def("expeditions", str(row["template_id"]))
+	tpl := a.expeditionTemplate(row)
 	check(tpl != nil, "远征模板坏了")
 	status := str(row["status"])
 	switch status {
@@ -406,9 +575,9 @@ func (a *App) claimExpedition(playerID, expID string, rev float64) M {
 	a.requireRevision(row, rev)
 	check(str(row["status"]) == expReady, "还不能交付")
 	check(a.one("SELECT id FROM expedition_claims WHERE expedition_id=?", expID) == nil, "已经领过了")
-	tpl := a.def("expeditions", str(row["template_id"]))
+	tpl := a.expeditionTemplate(row)
 	check(tpl != nil, "远征模板坏了")
-	reward := a.def("expeditionRewards", str(tpl["rewardId"]))
+	reward := a.expeditionReward(row)
 	check(reward != nil, "远征奖励坏了")
 	paid := M{"exp": reward["exp"], "gold": reward["gold"], "items": reward["items"], "flag": reward["flag"]}
 	next := num(row["revision"]) + 1

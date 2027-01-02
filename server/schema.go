@@ -214,7 +214,11 @@ CREATE TABLE IF NOT EXISTS expeditions (
   period TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  claimed_at INTEGER
+  claimed_at INTEGER,
+  template_snapshot TEXT NOT NULL DEFAULT '',
+  reward_id TEXT NOT NULL DEFAULT '',
+  reward_version INTEGER NOT NULL DEFAULT 1,
+  reward_snapshot TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_expeditions_player ON expeditions(player_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_expeditions_active_template
@@ -231,6 +235,13 @@ CREATE TABLE IF NOT EXISTS expedition_objectives (
   need INTEGER NOT NULL,
   current INTEGER NOT NULL DEFAULT 0,
   text TEXT NOT NULL DEFAULT '',
+  map_id TEXT NOT NULL DEFAULT '',
+  node_id TEXT NOT NULL DEFAULT '',
+  node_kind TEXT NOT NULL DEFAULT '',
+  monster_id TEXT NOT NULL DEFAULT '',
+  npc_id TEXT NOT NULL DEFAULT '',
+  item_id TEXT NOT NULL DEFAULT '',
+  pet_id TEXT NOT NULL DEFAULT '',
   UNIQUE (expedition_id, objective_key)
 );
 CREATE INDEX IF NOT EXISTS idx_expedition_objectives_exp ON expedition_objectives(expedition_id, stage);

@@ -459,7 +459,7 @@ func (a *App) killMonster(i *Instance, l *Live, m M) {
 		a.addItem(id, str(drop["itemId"]), count, ex, "bag")
 		push(l, M{"kind": "loot", "text": fmt.Sprintf("获得 %s x%g", str(tpl["name"]), count), "x": m["x"], "y": m["y"]})
 	}
-	a.emit(id, M{"type": "kill", "monsterId": d["id"]})
+	a.emit(id, M{"type": "kill", "monsterId": d["id"], "mapId": i.MapID})
 	a.markKill(id, str(d["id"]))
 	a.tell(i, M{"kind": "text", "text": str(d["name"]) + " 被击败", "x": m["x"], "y": m["y"]})
 	a.notify(id)

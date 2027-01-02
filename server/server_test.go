@@ -67,6 +67,20 @@ func newGuest(t *testing.T, a *App) (string, string) {
 	return token, str(p["id"])
 }
 
+// assertPublicVersion 要求健康检查和公开配置都报告当前公开版本，历史回归不再写死某一个旧号。
+func assertPublicVersion(t *testing.T, health, cfg M) {
+	t.Helper()
+	if gameVersion == "" {
+		t.Fatal("gameVersion is empty")
+	}
+	if health != nil && str(health["version"]) != gameVersion {
+		t.Fatalf("health version %v want %s", health["version"], gameVersion)
+	}
+	if cfg != nil && str(cfg["version"]) != gameVersion {
+		t.Fatalf("config version %v want %s", cfg["version"], gameVersion)
+	}
+}
+
 // expectFailure 要求操作抛出可识别的业务错误，防止把程序错误当成预期拒绝。
 func expectFailure(t *testing.T, fn func()) {
 	t.Helper()

@@ -1,8 +1,8 @@
 {
   "name": "float-island",
   "private": true,
-  "version": "0.6.0",
-  "description": "浮岛旅团 V0.6.0：React 客户端替换 Vue，玩法与协议保持不变",
+  "version": "0.6.1",
+  "description": "浮岛旅团 V0.6.1：面板订阅收紧与业务面板懒加载，玩法与协议保持不变",
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,green \"npm run dev -w server\" \"npm run dev -w web\"",
     "dev:vue": "npm run dev -w web-vue",
@@ -11,7 +11,8 @@
     "export-config": "npm run export-config -w server",
     "build": "npm run build -w web",
     "build:vue": "npm run build -w web-vue",
-    "typecheck": "npm run typecheck -w web"
+    "typecheck": "npm run typecheck -w web",
+    "sync-version": "node scripts/sync-version.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -22,8 +22,8 @@ import (
 // devJWTSecret 只用于本机开发。生产环境必须用 JWT_SECRET 覆盖，仓库里不放真实密钥。
 const devJWTSecret = "dev-float-island-change-me"
 
-// gameVersion 是这一版对外的切片号。健康检查和公开配置都读它。
-const gameVersion = "0.6.0"
+// gameVersion 是这一版对外的切片号。启动时从仓库根目录 version.json 读入，健康检查和公开配置都用它。
+var gameVersion string
 
 // maxGold 防止异常金额把 float64 金币打成 Inf 后写进存档。
 const maxGold = 1000000000
@@ -540,8 +540,19 @@ func (a *App) pragma(query string) {
 	must(rows.Err())
 }
 
+// loadGameVersion 从项目根目录的 version.json 读取公开版本。缺文件或空版本会直接失败，避免健康检查报出空号。
+func loadGameVersion(root string) {
+	raw, e := os.ReadFile(filepath.Join(root, "version.json"))
+	must(e)
+	gameVersion = str(obj(parse(string(raw)))["version"])
+	if gameVersion == "" {
+		panic("version.json needs a version")
+	}
+}
+
 // newApp 打开存档、补齐旧表字段、加载配置索引并恢复全服天气。
 func newApp(root, file string) *App {
+	loadGameVersion(root)
 	must(os.MkdirAll(filepath.Dir(file), 0755))
 	db, e := sql.Open("sqlite", file)
 	must(e)

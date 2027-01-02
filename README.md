@@ -1,8 +1,10 @@
-# 浮岛旅团 V0.6.0
+# 浮岛旅团 V0.6.1
 
 同一账号、同一个角色、同一张世界。PC 浏览器里走路、打怪、契约灵兽；手机或窄屏用「助手」收派遣、看拍卖、公会和旅册。战斗、掉落、经验和金币都由服务器计算。
 
-这一版把网页客户端从 Vue 换成 React。玩法、数值、美术、REST / WebSocket 协议和 SQLite 都没改。开发端口仍是 5180，生产构建仍写到 `web/dist`。`/api` 和 `/ws` 路径不变。旧存档继续用 `float_token` 登录。系统开了「减少动态效果」时，原来的停动画规则还在。回合、伤害、掉落、税、门和走路速度没改。
+这一版收紧功能面板的数据订阅，业务面板改成打开时再加载。玩法、数值、美术、REST / WebSocket 协议和 SQLite 都没改。开发端口仍是 5180，生产构建仍写到 `web/dist`。`/api` 和 `/ws` 路径不变。旧存档继续用 `float_token` 登录。系统开了「减少动态效果」时，原来的停动画规则还在。回合、伤害、掉落、税、门和走路速度没改。公开版本只写在根目录 `version.json`，健康检查和公开配置都读它。
+
+上一版把网页客户端从 Vue 换成 React。玩法、数值、美术、REST / WebSocket 协议和 SQLite 都没改。开发端口仍是 5180，生产构建仍写到 `web/dist`。`/api` 和 `/ws` 路径不变。旧存档继续用 `float_token` 登录。系统开了「减少动态效果」时，原来的停动画规则还在。回合、伤害、掉落、税、门和走路速度没改。
 
 Vue 客户端留在 `web-vue/`，只作回滚副本。前端出问题时可以重新构建 Vue，不必回滚数据库。这个仓库准备替换和验证，不直接切换线上部署。
 
@@ -169,10 +171,11 @@ server/src     旧 TypeScript 实现和迁移回归脚本，默认启动不执�
 web/src        React 冒险界面和助手
 web-vue        Vue 3 回滚副本，默认启动不使用
 config         Go 服务端直接读取的 JSON 配置表
+version.json   公开版本的唯一来源。健康检查、公开配置和 package.json 都跟它对齐
 docs           架构、玩法、接口、表结构、新手流程
 ```
 
-修改 `config/*.json` 后，运行 `npm run export-config` 检查引用和重复 ID，再重启 Go 服务。旧版 `server/src/content/` 仅保留为迁移参考，不再作为运行时数据源。
+修改 `config/*.json` 后，运行 `npm run export-config` 检查引用和重复 ID，再重启 Go 服务。旧版 `server/src/content/` 仅保留为迁移参考，不再作为运行时数据源。发版时只改 `version.json`，再运行 `npm run sync-version`，把根目录、`web/`、`server/` 的 `package.json` 对齐到同一个号。历史回归测试对照当前公开版本，不再写死某一个旧号。
 
 ## 和方案文档的差别
 

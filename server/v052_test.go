@@ -14,9 +14,7 @@ func TestActionMarkPassLeavesTheOldRules(t *testing.T) {
 	}
 	health, _ := request(t, a, "/api/health", "", nil)
 	cfg := a.publicConfig()
-	if str(health["version"]) != "0.6.0" || str(cfg["version"]) != "0.6.0" {
-		t.Fatalf("version health=%v config=%v", health["version"], cfg["version"])
-	}
+	assertPublicVersion(t, health, cfg)
 	if hoistX != 128 || hoistY != 24 || canopyX != 164 || whiskX != 200 || parasolX != 236 {
 		t.Fatal("the parasol shop was renamed or moved")
 	}

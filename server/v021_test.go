@@ -9,9 +9,7 @@ func TestAlbumOpensOnTheTown(t *testing.T) {
 	token, id := newGuest(t, a)
 	health, _ := request(t, a, "/api/health", "", nil)
 	// 旅册合进这一支之后，健康检查跟着日常包走到当前版本。见闻断言不变。
-	if str(health["version"]) != "0.6.0" {
-		t.Fatalf("version %v", health["version"])
-	}
+	assertPublicVersion(t, health, nil)
 	book := okRequest(t, a, "/api/album", token, nil)
 	if num(obj(book["summary"])["deedsDone"]) != 1 || num(obj(book["summary"])["maps"]) != 1 {
 		t.Fatalf("summary %+v", book["summary"])

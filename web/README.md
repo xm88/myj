@@ -1,6 +1,6 @@
 # web
 
-V0.6.0 的默认网页客户端。React + Vite，开发端口 5180，构建目录 `web/dist`。
+V0.6.1 的默认网页客户端。React + Vite，开发端口 5180，构建目录 `web/dist`。
 
 ```bash
 npm run dev

@@ -5,7 +5,18 @@ import { usePanel } from '../panels/usePanel'
 import { ExpeditionDetail } from './ExpeditionDetail'
 import { ExpeditionMap } from './ExpeditionMap'
 import { useExpeditions } from './useExpeditions'
+import type { ExpeditionMapConfig } from './expeditionTargets'
 import type { ExpeditionOffer, ExpeditionView } from './expeditionTypes'
+
+const FILTERS = [
+  { id: 'all', label: '全部' },
+  { id: 'available', label: '可接' },
+  { id: 'active', label: '进行中' },
+  { id: 'ready', label: '可交付' },
+  { id: 'history', label: '已结束' },
+] as const
+
+type ExpeditionFilter = (typeof FILTERS)[number]['id']
 
 function mapLabel(config: { maps?: { id: string; name?: string }[] } | null, mapId: string | undefined, fallback: string) {
   if (!mapId) return fallback
@@ -16,16 +27,21 @@ export function ExpeditionBoard() {
   const { profile, config } = usePanel({ config: true })
   const { list, loaded, error, stale, busy, connected, reload, run } = useExpeditions(Boolean(profile))
   const [selectedId, setSelectedId] = useState('')
+  const [filter, setFilter] = useState<ExpeditionFilter>('all')
+
+  const ready = useMemo(() => list.active.filter((row) => row.status === 'ready'), [list.active])
 
   const selected = useMemo(() => {
     return list.active.find((row) => row.id === selectedId)
       ?? list.history.find((row) => row.id === selectedId)
+      ?? (filter === 'ready' ? ready[0] : null)
       ?? list.active[0]
       ?? list.history[0]
       ?? null
-  }, [list, selectedId])
+  }, [list, selectedId, filter, ready])
 
   function accept(offer: ExpeditionOffer) {
+    setSelectedId('')
     void run('/api/expeditions/accept', { templateId: offer.templateId }, `accept:${offer.templateId}`)
   }
 
@@ -36,7 +52,9 @@ export function ExpeditionBoard() {
   if (!profile) return null
 
   const townName = mapLabel(config, 'town_starfall', '星落镇')
-  const destName = mapLabel(config, selected?.mapId || list.available[0]?.mapId, '翠叶森林')
+  const showAvailable = filter === 'all' || filter === 'available'
+  const showHistory = filter === 'all' || filter === 'history'
+  const showActive = list.active.length > 0
 
   return (
     <div className="expedition-board">
@@ -53,39 +71,32 @@ export function ExpeditionBoard() {
         </p>
       ) : null}
 
-      <ExpeditionMap expedition={selected} mapName={destName} townName={townName} />
+      <div className="expedition-filters" role="tablist" aria-label="远征状态筛选">
+        {FILTERS.map((row) => (
+          <button
+            key={row.id}
+            type="button"
+            role="tab"
+            aria-selected={filter === row.id}
+            className={filter === row.id ? 'on' : ''}
+            onClick={() => setFilter(row.id)}
+          >
+            {row.label}
+          </button>
+        ))}
+      </div>
 
-      {list.active.length && !list.available.length ? null : (
-        <>
-          <h3>可以接</h3>
-          {!loaded ? <p className="empty">正在向服务器核对远征。</p> : null}
-          {loaded && !list.available.length ? <p className="empty">现在没有可接的远征。</p> : null}
-        </>
-      )}
-      {list.available.map((offer) => (
-        <div key={offer.templateId} className="item expedition-offer">
-          <div>
-            <b>{offer.name}</b>
-            {' '}
-            <small>
-              {offer.minLevel}
-              级可接
-            </small>
-            {offer.desc ? <small className="qdesc">{offer.desc}</small> : null}
-          </div>
-          <button className="btn lantern" type="button" disabled={busy} onClick={() => accept(offer)}>接下</button>
-        </div>
-      ))}
-
-      {list.active.length === 1 ? null : (
+      {showActive ? (
         <>
           <h3>进行中</h3>
-          {loaded && !list.active.length ? <p className="empty">还没有进行中的远征。</p> : null}
+          {filter === 'ready' && !ready.length ? (
+            <p className="empty">现在没有可交付的远征。进行中的条目仍留在这里，方便切回去。</p>
+          ) : null}
           {list.active.map((row) => (
             <button
               key={row.id}
               type="button"
-              className={['item', 'as-btn', selected?.id === row.id ? 'on' : ''].filter(Boolean).join(' ')}
+              className={['item', 'as-btn', selected?.id === row.id ? 'on' : '', filter === 'ready' && row.status === 'ready' ? 'ready' : ''].filter(Boolean).join(' ')}
               onClick={() => setSelectedId(row.id)}
             >
               <div>
@@ -96,7 +107,44 @@ export function ExpeditionBoard() {
             </button>
           ))}
         </>
-      )}
+      ) : filter === 'active' || filter === 'ready' ? (
+        <>
+          <h3>{filter === 'ready' ? '可交付' : '进行中'}</h3>
+          {loaded ? <p className="empty">{filter === 'ready' ? '现在没有可交付的远征。' : '还没有进行中的远征。'}</p> : null}
+        </>
+      ) : null}
+
+      {showAvailable ? (
+        <>
+          {list.active.length && !list.available.length && filter === 'all' ? null : (
+            <>
+              <h3>可以接</h3>
+              {!loaded ? <p className="empty">正在向服务器核对远征。</p> : null}
+              {loaded && !list.available.length ? <p className="empty">现在没有可接的远征。</p> : null}
+            </>
+          )}
+          {list.available.map((offer) => (
+            <div key={offer.templateId} className="item expedition-offer">
+              <div>
+                <b>{offer.name}</b>
+                {' '}
+                <small>
+                  {offer.minLevel}
+                  级可接
+                </small>
+                {offer.desc ? <small className="qdesc">{offer.desc}</small> : null}
+              </div>
+              <button className="btn lantern" type="button" disabled={busy} onClick={() => accept(offer)}>接下</button>
+            </div>
+          ))}
+        </>
+      ) : null}
+
+      <ExpeditionMap
+        expedition={selected}
+        config={config as ExpeditionMapConfig | null}
+        townName={townName}
+      />
 
       {selected && (list.active.some((row) => row.id === selected.id) || list.history.some((row) => row.id === selected.id)) ? (
         <ExpeditionDetail
@@ -110,7 +158,7 @@ export function ExpeditionBoard() {
         />
       ) : null}
 
-      {list.history.length ? (
+      {showHistory && list.history.length ? (
         <>
           <h3>已结束</h3>
           {list.history.map((row) => (
@@ -127,6 +175,11 @@ export function ExpeditionBoard() {
               </div>
             </button>
           ))}
+        </>
+      ) : showHistory && filter === 'history' && loaded ? (
+        <>
+          <h3>已结束</h3>
+          <p className="empty">还没有已结束的远征。</p>
         </>
       ) : null}
     </div>

@@ -6,24 +6,7 @@ import { mapThumb } from '../../game/art'
 import { gameClient } from '../../core/GameClient'
 import { usePanel } from './usePanel'
 import { act, closePanel, openPanel } from './panelApi'
-
-const nodes = [
-  { id: 'wild_windhigh', x: 50, y: 10 },
-  { id: 'wild_thunder', x: 50, y: 28 },
-  { id: 'wild_greenleaf', x: 16, y: 50 },
-  { id: 'town_starfall', x: 50, y: 50 },
-  { id: 'wild_redrock', x: 84, y: 50 },
-  { id: 'wild_moonlake', x: 50, y: 72 },
-  { id: 'dungeon_ruins', x: 50, y: 90 },
-]
-const links = [
-  ['wild_windhigh', 'wild_thunder'],
-  ['wild_thunder', 'town_starfall'],
-  ['wild_greenleaf', 'town_starfall'],
-  ['town_starfall', 'wild_redrock'],
-  ['town_starfall', 'wild_moonlake'],
-  ['wild_moonlake', 'dungeon_ruins'],
-]
+import { WORLD_MAP_ISLANDS as nodes, WORLD_MAP_LINKS as links } from './worldMapLayout'
 
 export function WorldMapPanel() {
   const { profile, config, snap } = usePanel({ config: true, snap: true })

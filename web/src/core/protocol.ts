@@ -277,10 +277,12 @@ export interface GameConfig {
     height?: number
     spawn?: { x: number; y: number }
     portals?: { x: number; y: number; to: string; label?: string }[]
-    nodes?: { id: string; name: string; x: number; y: number }[]
+    nodes?: { id: string; name: string; kind?: string; x: number; y: number }[]
+    spawns?: { monsterId: string; x: number; y: number }[]
+    rares?: { monsterId: string; x: number; y: number }[]
   }[]
   npcs?: { id: string; name: string; title?: string; mapId: string; x: number; y: number; panels?: string[] }[]
-  monsters?: { id: string; level?: number; tint?: string; role?: string }[]
+  monsters?: { id: string; name?: string; level?: number; tint?: string; role?: string }[]
   skills?: { id: string; name?: string; mp?: number; cooldown?: number; desc?: string }[]
   pets?: { id: string; name?: string; work?: string; dispatch?: Record<string, number | undefined> }[]
   durations?: { id: string; name?: string; ms?: number }[]

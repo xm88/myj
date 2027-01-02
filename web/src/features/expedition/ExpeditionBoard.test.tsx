@@ -80,8 +80,26 @@ describe('电脑远征界面', () => {
       },
       config: {
         maps: [
-          { id: 'town_starfall', name: '星落镇' },
-          { id: 'wild_greenleaf', name: '翠叶森林' },
+          { id: 'town_starfall', name: '星落镇', width: 1200, height: 800, nodes: [], spawns: [] },
+          {
+            id: 'wild_greenleaf',
+            name: '翠叶森林',
+            width: 2000,
+            height: 1300,
+            nodes: [
+              { id: 'gl_herb_1', name: '翠叶草', kind: 'herb', x: 1380, y: 400 },
+              { id: 'gl_herb_2', name: '翠叶草', kind: 'herb', x: 920, y: 820 },
+              { id: 'gl_wood_1', name: '浮木', kind: 'wood', x: 1640, y: 280 },
+            ],
+            spawns: [
+              { monsterId: 'slime', x: 1580, y: 640 },
+              { monsterId: 'boar', x: 820, y: 1040 },
+            ],
+          },
+        ],
+        monsters: [
+          { id: 'slime', name: '史莱姆' },
+          { id: 'boar', name: '野猪' },
         ],
         items: [
           { id: 'wood', name: '浮木' },
@@ -104,7 +122,10 @@ describe('电脑远征界面', () => {
         const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
         posts.push({ path, body })
         if (path === '/api/expeditions/accept') {
-          current = listOf({ active: [voyage()] })
+          current = listOf({
+            active: [voyage({ id: current.history.length ? 'exp-2' : 'exp-1' })],
+            history: current.history,
+          })
           return json(current.active[0])
         }
         if (path === '/api/expeditions/choose' && body.choiceId === 'wreck') {
@@ -181,6 +202,8 @@ describe('电脑远征界面', () => {
     await user.click(screen.getByRole('button', { name: '接下' }))
     await waitFor(() => expect(posts[0]).toEqual({ path: '/api/expeditions/accept', body: { templateId: 'exp_lost_voyage' } }))
     expect(await screen.findByText(/请在手机助手里派出符合要求的灵兽侦察/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    expect(screen.queryByText('2000×1300')).toBeNull()
     expect(screen.queryByRole('button', { name: '调查船骸' })).toBeNull()
   })
 
@@ -403,5 +426,150 @@ describe('电脑远征界面', () => {
       sessionStore.setState({ connected: true })
     })
     await waitFor(() => expect(gets).toBeGreaterThan(before))
+  })
+
+  it('只有一条进行中远征时仍保留进行中入口，选中历史后可以切回去', async () => {
+    const user = userEvent.setup()
+    current = listOf({
+      active: [voyage({
+        status: 'preparing',
+        statusName: '准备中',
+        stage: 'preparing',
+      })],
+      history: [voyage({
+        id: 'exp-old',
+        status: 'claimed',
+        statusName: '已领取',
+        stage: 'claimed',
+        choiceId: 'wreck',
+        revision: 8,
+      })],
+    })
+    render(<ExpeditionBoard />)
+    expect(await screen.findByRole('heading', { name: '进行中' })).toBeTruthy()
+    const activeHeading = screen.getByRole('heading', { name: '进行中' })
+    const world = screen.getByLabelText('远征世界地图')
+    expect(activeHeading.compareDocumentPosition(world) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const activeSwitch = screen.getByRole('button', { name: /云海失航\s*准备中/ })
+    await user.click(screen.getByRole('button', { name: /云海失航\s*已领取/ }))
+    expect(await screen.findByText('这次远征的奖励已经领过了。')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    await user.click(activeSwitch)
+    expect(await screen.findByText(/请在手机助手里派出符合要求的灵兽侦察/)).toBeTruthy()
+    expect(screen.queryByText('这次远征的奖励已经领过了。')).toBeNull()
+  })
+
+  it('可以按可接、进行中、可交付和已结束筛选，且进行中入口仍在', async () => {
+    const user = userEvent.setup()
+    current = listOf({
+      available: [offer],
+      active: [voyage({
+        status: 'ready',
+        statusName: '可交付',
+        stage: 'ready',
+        choiceId: 'wreck',
+        revision: 6,
+      })],
+      history: [voyage({
+        id: 'exp-old',
+        status: 'abandoned',
+        statusName: '已放弃',
+        stage: 'abandoned',
+        revision: 3,
+      })],
+    })
+    render(<ExpeditionBoard />)
+    expect(await screen.findByRole('tab', { name: '可接' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '接下' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '已结束' })).toBeTruthy()
+
+    await user.click(screen.getByRole('tab', { name: '可接' }))
+    expect(screen.getByRole('button', { name: '接下' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: '已结束' })).toBeNull()
+
+    await user.click(screen.getByRole('tab', { name: '进行中' }))
+    expect(screen.queryByRole('button', { name: '接下' })).toBeNull()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '领取奖励' })).toBeTruthy()
+
+    await user.click(screen.getByRole('tab', { name: '已结束' }))
+    expect(screen.queryByRole('button', { name: '接下' })).toBeNull()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /云海失航\s*已放弃/ }))
+    expect(await screen.findByText('这次远征已经放弃。')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /云海失航\s*可交付/ }))
+    expect(await screen.findByRole('button', { name: '领取奖励' })).toBeTruthy()
+
+    await user.click(screen.getByRole('tab', { name: '可交付' }))
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '领取奖励' })).toBeTruthy()
+  })
+
+  it('选路后在世界地图和目标地图上标出配置里的采集点', async () => {
+    current = listOf({
+      active: [voyage({
+        status: 'adventuring',
+        statusName: '冒险中',
+        stage: 'adventuring',
+        choiceId: 'wreck',
+        revision: 4,
+        objectives: [
+          { key: 'enter_greenleaf', stage: 'adventuring', type: 'enter', target: 'wild_greenleaf', text: '前往翠叶森林寻找船骸痕迹', current: 0, need: 1, mapId: 'wild_greenleaf' },
+          { key: 'gather_herb', stage: 'adventuring', type: 'gather', target: 'herb', text: '在林间采集一处药草，核对航线残页', current: 0, need: 1, mapId: 'wild_greenleaf', nodeKind: 'herb' },
+        ],
+      })],
+    })
+    render(<ExpeditionBoard />)
+    expect(await screen.findByLabelText('远征世界地图')).toBeTruthy()
+    expect(screen.getByText('目标地图：翠叶森林')).toBeTruthy()
+    expect(screen.getByText('采集点 翠叶草（gl_herb_1）· 翠叶森林 1380,400')).toBeTruthy()
+    expect(screen.getByText('采集点 翠叶草（gl_herb_2）· 翠叶森林 920,820')).toBeTruthy()
+    expect(document.querySelector('[data-map-id="wild_greenleaf"]')?.className).toContain('expedition-target')
+    expect(document.querySelector('[data-node-id="gl_herb_1"]')).toBeTruthy()
+    expect(screen.queryByText(/史莱姆/)).toBeNull()
+  })
+
+  it('放弃后再接取时选中新的进行中远征，不停留在旧记录', async () => {
+    const user = userEvent.setup()
+    current = listOf({
+      available: [offer],
+      history: [voyage({
+        id: 'exp-old',
+        status: 'abandoned',
+        statusName: '已放弃',
+        stage: 'abandoned',
+        revision: 2,
+      })],
+    })
+    render(<ExpeditionBoard />)
+    expect(await screen.findByRole('button', { name: '接下' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /云海失航\s*已放弃/ }))
+    expect(await screen.findByText('这次远征已经放弃。')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '接下' }))
+    expect(await screen.findByText(/请在手机助手里派出符合要求的灵兽侦察/)).toBeTruthy()
+    expect(screen.queryByText('这次远征已经放弃。')).toBeNull()
+    expect(screen.getByRole('heading', { name: '进行中' })).toBeTruthy()
+  })
+
+  it('挑战分支按怪物刷新配置标出史莱姆位置', async () => {
+    current = listOf({
+      active: [voyage({
+        status: 'adventuring',
+        statusName: '冒险中',
+        stage: 'adventuring',
+        choiceId: 'beast',
+        revision: 4,
+        objectives: [
+          { key: 'enter_greenleaf', stage: 'adventuring', type: 'enter', target: 'wild_greenleaf', text: '前往翠叶森林追查异兽足迹', current: 1, need: 1, mapId: 'wild_greenleaf' },
+          { key: 'kill_slime', stage: 'adventuring', type: 'kill', target: 'slime', text: '击败两只拦路的史莱姆', current: 0, need: 2, monsterId: 'slime' },
+        ],
+      })],
+    })
+    render(<ExpeditionBoard />)
+    expect(await screen.findByText('怪物 史莱姆（slime）· 翠叶森林 1580,640')).toBeTruthy()
+    expect(document.querySelector('[data-monster-id="slime"]')).toBeTruthy()
+    expect(screen.queryByText(/翠叶草/)).toBeNull()
   })
 })

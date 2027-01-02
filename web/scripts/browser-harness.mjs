@@ -239,7 +239,7 @@ export async function startHarness() {
     FLOAT_WEB_PORT: String(ports.web),
     FLOAT_API_ORIGIN: apiOrigin,
   }
-  const server = start(['run', 'dev', '-w', 'server'], root, shared, join(artifacts, 'browser-server.log'))
+  let server = start(['run', 'dev', '-w', 'server'], root, shared, join(artifacts, 'browser-server.log'))
   const web = start(['run', 'dev', '-w', 'web'], root, shared, join(artifacts, 'browser-web.log'))
   try {
     await waitFor(apiOrigin + '/api/health')
@@ -252,6 +252,16 @@ export async function startHarness() {
   }
   writeFileSync(server.logFile, server.dump())
   writeFileSync(web.logFile, web.dump())
+
+  async function haltChild(child) {
+    killTree(child)
+    await waitExit(child, 4000)
+    if (child.exitCode == null && !child.signalCode) forceKillTree(child)
+    await waitExit(child, 2000)
+    const idx = children.indexOf(child)
+    if (idx >= 0) children.splice(idx, 1)
+  }
+
   return {
     artifacts,
     chrome,
@@ -266,6 +276,32 @@ export async function startHarness() {
         args: ['--no-sandbox', '--disable-gpu', '--window-size=1280,900'],
         defaultViewport: { width: 1280, height: 900 },
       })
+    },
+    /** 停掉游戏服，保留隔离库。关服时会把在线角色写回存档。 */
+    async pauseApi() {
+      writeFileSync(server.logFile, server.dump())
+      await haltChild(server)
+      const startWait = Date.now()
+      while (Date.now() - startWait < 15000) {
+        if (!(await portBusy(ports.api))) break
+        await wait(200)
+      }
+      if (await portBusy(ports.api)) throw new Error('游戏服端口仍被占用')
+    },
+    async resumeApi() {
+      server = start(['run', 'dev', '-w', 'server'], root, shared, join(artifacts, 'browser-server.log'))
+      try {
+        await waitFor(apiOrigin + '/api/health')
+      } catch (err) {
+        writeFileSync(server.logFile, server.dump())
+        throw err
+      }
+      writeFileSync(server.logFile, server.dump())
+    },
+    /** 只重启游戏服，沿用同一份隔离库，用来核对远征进度是否落盘。 */
+    async restartApi() {
+      await this.pauseApi()
+      await this.resumeApi()
     },
     async close() {
       writeFileSync(server.logFile, server.dump())
